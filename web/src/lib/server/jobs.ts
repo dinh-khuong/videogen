@@ -145,9 +145,9 @@ export function validateInput(raw: Partial<JobInput>): JobInput {
   const script = raw.script ?? null;
   if (script && !validScript(script)) throw new HttpError(400, "Kịch bản không hợp lệ: mỗi bước cần có lời bình");
   const topic = String(raw.topic ?? script?.title ?? "").trim();
-  if (!topic) throw new HttpError(400, "Hãy nhập chủ đề video");
+  if (!topic) throw new HttpError(400, "Hãy nhập prompt video");
   if (topic.length > MAX_TOPIC_CHARS) {
-    throw new HttpError(400, `Chủ đề dài ${topic.length.toLocaleString("vi-VN")} ký tự, tối đa ${MAX_TOPIC_CHARS.toLocaleString("vi-VN")}`);
+    throw new HttpError(400, `Prompt dài ${topic.length.toLocaleString("vi-VN")} ký tự, tối đa ${MAX_TOPIC_CHARS.toLocaleString("vi-VN")}`);
   }
   const aspect = raw.aspect && ASPECTS.includes(raw.aspect) ? raw.aspect : "16:9";
   const layout = raw.layout === "split" ? "split" : "normal";

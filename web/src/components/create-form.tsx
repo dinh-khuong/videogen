@@ -422,7 +422,7 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
         title="Tạo video mới"
         subtitle={
           fromJob
-            ? "Đã điền sẵn prompt và cài đặt của lần tạo trước. Sửa chủ đề hoặc tùy chọn rồi tạo video."
+            ? "Đã điền sẵn prompt và cài đặt của lần tạo trước. Sửa prompt hoặc tùy chọn rồi tạo video."
             : "AI lên kịch bản, chọn ảnh/clip/meme, đọc lời bình và dựng video. Cài đặt của lần tạo trước được nhớ sẵn."
         }
         actions={
@@ -494,7 +494,7 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
 
       <Card className="space-y-4 p-5">
         <Field
-          label={s.batch ? "Danh sách chủ đề (mỗi dòng một video)" : "Chủ đề / yêu cầu cho AI"}
+          label={s.batch ? "Danh sách prompt (mỗi dòng một video)" : "Prompt video"}
           hint={
             <span className="flex justify-between gap-3">
               <span>
@@ -523,7 +523,7 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
             }
           />
         </Field>
-        <Toggle checked={s.batch} onChange={(v) => set("batch", v)} label="Tạo hàng loạt" hint="Mỗi dòng là một chủ đề, tạo nhiều video cùng lúc (xếp hàng chạy lần lượt)." />
+        <Toggle checked={s.batch} onChange={(v) => set("batch", v)} label="Tạo hàng loạt" hint="Mỗi dòng là một prompt, tạo nhiều video cùng lúc (xếp hàng chạy lần lượt)." />
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-zinc-700">Loại video</p>
