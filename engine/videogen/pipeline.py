@@ -52,7 +52,7 @@ class Options:
     voice_effect: str = "none"  # hiệu ứng giọng: cute | chipmunk | deep | robot | radio | echo (xem tts.VOICE_EFFECTS)
     # AI được quyền tinh chỉnh cao độ/tốc độ chung của video quanh mức người dùng chọn (Script.voice_tuning)
     ai_voice: bool = False
-    video_type: str = "howto"  # howto | listicle | tips | facts | promo | story
+    video_type: str = "howto"  # howto | listicle | tips | facts | promo | story | mute (video câm, xem MUTE_VOICE)
     tone: str = ""  # giọng văn mong muốn (vd "hài hước, dí dỏm")
     # Phong cách viết: auto | narrator | essay | dialogue (hai nhân vật, giọng chính + giọng phụ) | comedy (xem writing.STYLES)
     writing_style: str = "auto"
@@ -450,7 +450,7 @@ def _prepare_images(
             print(f"      ⚠️  Không tìm được ảnh cho bước {n}, dùng ảnh nền thay thế.", flush=True)
         # Lưu tên khác để lần chạy sau vẫn thử tìm ảnh thật
         placeholder = images_dir / f"step_{n:02d}_{_hash(step.heading, step.narration)}_placeholder.jpg"
-        make_placeholder(step.heading or step.narration[:60], placeholder, size, fonts)
+        make_placeholder("" if opts.style.no_text else step.heading or step.narration[:60], placeholder, size, fonts)
         return StepImage(n, placeholder, "placeholder", query=query)
 
     def job(i: int) -> list[StepImage]:
@@ -504,9 +504,18 @@ def _prepare_extras(script: Script, library: dict[str, LibraryAsset]) -> tuple[l
     return overlays, stickers
 
 
+# Video câm: không lời, mỗi từ của lời bình đọc thành "..." bằng ZeroTTS (giọng duy nhất ngân được dấu câu thay vì im lặng)
+MUTE_VOICE = "zerotts:maichi"
+
+
+def mute_text(text: str) -> str:
+    """Lời bình của video câm: mỗi từ thành "...", giữ nhịp dài ngắn của câu gốc."""
+    return re.sub(r"\S+", "...", text)
+
+
 def _prepare_audio(
     script: Script, work_dir: Path, voices: list[tuple[str, str, str]], reporter: Reporter,
-    fallback_lang: str, effect: str = "none", by_scene: bool = False, steady: bool = False,
+    fallback_lang: str, effect: str = "none", by_scene: bool = False, steady: bool = False, mute: bool = False,
 ) -> dict[str, Path]:
     """Giọng đọc cho mở đầu, từng bước và lời kết.
 
@@ -514,6 +523,7 @@ def _prepare_audio(
     by_scene: mỗi bước một người đọc, xoay vòng theo thứ tự (mở đầu/lời kết là giọng chính); không thì câu thoại đọc bằng
     giọng của nhân vật được gán ("voice": "second"...). Phần có câu thoại diễn xuất (lines): mỗi câu đọc riêng với cảm xúc
     (tốc độ/cao độ lệch quanh mức của người nói, trừ khi steady) và giọng của nó, rồi ghép thành một file cho phần đó.
+    mute: video câm, đọc mute_text() thay cho lời bình.
     """
     audio_dir = work_dir / "audio"
     audio_dir.mkdir(parents=True, exist_ok=True)
@@ -521,6 +531,8 @@ def _prepare_audio(
     parts += [(s.narration, s.acted_lines()) for s in script.steps]
 
     def job_for(key: str, text: str, voice: str, r: str, p: str) -> TtsJob:
+        if mute:
+            text = mute_text(text)
         # Giữ khóa cache cũ khi không đổi cao độ (render lại không phải tạo lại giọng)
         parts = (text, voice, r) if p == "+0Hz" else (text, voice, r, p)
         if effect != "none":
@@ -626,6 +638,9 @@ def run(
     """Chạy toàn bộ pipeline. Kịch bản lấy từ (theo thứ tự ưu tiên): script_data, script_path, hoặc LLM."""
     settings = load_settings()
     reporter = opts.reporter
+    if opts.video_type == "mute":
+        # Video câm không có chữ nào trên hình (đặt trước Đạo diễn AI: nó chừa chỗ cho phụ đề, kiểm tra code ManimGL)
+        opts.style.subtitle_style, opts.style.no_text = "none", True
     voice = opts.voice or settings.tts_voice
     voice2 = opts.voice2 if opts.voice2 and opts.voice2 != voice else None
     rate = opts.rate or settings.tts_rate
@@ -748,12 +763,18 @@ def run(
         # Cách cũ: giọng thứ hai đọc xen kẽ các bước, trừ khi kịch bản là hội thoại (câu "second" = nhân vật 2)
         by_scene = bool(voice2) and not director and not dialogue
         voice_label = (f"{voice}, giọng phụ {voice2}" if director or dialogue else f"{voice} + {voice2} xen kẽ") if voice2 else voice
+    mute = opts.video_type == "mute"
+    if mute:
+        # Video câm: một giọng ZeroTTS (giọng khác không ngân được "...", chỉ ra khoảng lặng)
+        voice = voice if provider_of(voice) == "zerotts" else MUTE_VOICE
+        voices, by_scene, voice_label = [(voice, rate, pitch)], False, f"{voice}, video câm"
     effect_label = f", hiệu ứng {opts.voice_effect}" if opts.voice_effect != "none" else ""
     steady_label = ", giữ giọng đều" if opts.voice_steady else ""
     print(f"[3/4] Tạo giọng đọc ({voice_label}, tốc độ {rate}, cao độ {pitch}{effect_label}{steady_label}) ...", flush=True)
     reporter.stage("audio", "Đang tạo giọng đọc")
     audio = _prepare_audio(
         script, work_dir, voices, reporter, lang.code, opts.voice_effect, by_scene=by_scene, steady=opts.voice_steady,
+        mute=mute,
     )
 
     def segments(images: list[StepImage]) -> list[Segment]:
@@ -809,7 +830,7 @@ def run(
                 else:
                     overlays.append(sticker_layer(sticker.path, size, next(slots), show, head + end + 0.5))
             pop_end = head + max(end, start + 1.2)
-            if line.get("pop_text"):  # luôn hiện đủ 1,2 giây, kể cả khi phải chờ tiêu đề
+            if line.get("pop_text") and not style.no_text:  # luôn hiện đủ 1,2 giây, kể cả khi phải chờ tiêu đề
                 overlays.append(pop_text_layer(line["pop_text"], size, fonts, style.accent, show, max(pop_end, show + 1.2)))
         return overlays, clips, camera, sounds
 
@@ -844,34 +865,37 @@ def run(
             code=code, beats=beats(step, path) if code else [],
         )
 
+    text = not style.no_text  # video câm: không tiêu đề, nhãn, chữ meme, lời kêu gọi
     if director:
         # Mỗi bước là một cảnh tự do: tiêu đề lớn chỉ hiện vài giây ở cảnh AI chọn, nhãn chỉ khi AI đặt tên cảnh
         scenes = []
         for i, step in enumerate(script.steps):
             overlays: list[Layer | None] = []
             # Tiêu đề lớn chiếm giữa khung vài giây đầu: chữ meme, sticker, chữ nhấn mạnh hiện sau đó để không chồng nhau
-            clear_at = TITLE_CARD_SECONDS if step.title_card else 0.0
-            if step.title_card:
+            clear_at = TITLE_CARD_SECONDS if step.title_card and text else 0.0
+            if step.title_card and text:
                 for layer in title_layers(script.title, "", size, fonts, style.accent):
                     layer.end = TITLE_CARD_SECONDS
                     overlays.append(layer)
-            elif step.heading:
+            elif step.heading and text:
                 overlays.append(badge("", step.heading))
-            if step.meme:
+            if step.meme and text:
                 overlays += meme_caption_layers(step.meme.get("top", ""), step.meme.get("bottom", ""), size, fonts,
                                                 max(0.1, clear_at))
-            if i == len(script.steps) - 1 and style.cta:
+            if i == len(script.steps) - 1 and style.cta and text:
                 overlays.append(cta_layer(style.cta, size, fonts, style.accent, start=1.0))
             scenes.append(scene(steps[i], f"step_{i + 1:02d}", step.narration, overlays, bool(step.heading), step, clear_at, i))
     else:
         subtitle = tagline(lang, opts.video_type, len(script.steps))
-        scenes = [scene(intro_imgs, "intro", script.intro, title_layers(script.title, subtitle, size, fonts, style.accent), False)]
+        title = title_layers(script.title, subtitle, size, fonts, style.accent) if text else []
+        scenes = [scene(intro_imgs, "intro", script.intro, title, False)]
         for i, step in enumerate(script.steps):
             label = step_label(lang, opts.video_type, i + 1)
-            scenes.append(scene(steps[i], f"step_{i + 1:02d}", step.narration, [badge(label, step.heading)], True, step, index=i))
+            scenes.append(scene(steps[i], f"step_{i + 1:02d}", step.narration, [badge(label, step.heading)] if text else [], True,
+                                step, index=i))
         if script.outro or style.cta:
-            outro = [badge(lang.done, "")]
-            if style.cta:
+            outro = [badge(lang.done, "")] if text else []
+            if style.cta and text:
                 outro.append(cta_layer(style.cta, size, fonts, style.accent))
             scenes.append(scene(outro_imgs, "outro", script.outro, outro, True))
     scene_steps: list[Step | None] = list(script.steps) if director else \

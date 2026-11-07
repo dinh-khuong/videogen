@@ -416,7 +416,7 @@ def build_video(
     timeline = plan_timeline(scenes, style)
     # Cảnh Đạo diễn AI vẽ bằng code: clip dựng sẵn, đúng thời lượng giọng đọc, thay cho ảnh của cảnh
     code_clips = render_code_scenes(scenes, timeline.durations, size, fps, work / "manim_code",
-                                    safe_area(size, style.subtitles_for(size) != "none"), ffmpeg_exe())
+                                    safe_area(size, style.subtitles_for(size) != "none"), ffmpeg_exe(), no_text=style.no_text)
     for i, clip in code_clips.items():
         timeline.segments[i] = [Segment(clip, "video", "exact")]
         timeline.motions[i] = [None]

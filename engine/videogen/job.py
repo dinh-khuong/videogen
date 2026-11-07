@@ -16,7 +16,7 @@ Spec (mọi trường trừ work_dir đều tùy chọn; cần topic hoặc scri
   "voice_effect": "none",                   # none | cute | chipmunk | deep | robot | radio | echo
   "ai_voice": false,                        # cho AI tinh chỉnh cao độ/tốc độ giọng cho hợp video (quanh rate/pitch)
                                             # voice có thể là "gtts:vi" (chị Google) hoặc "fpt:banmaiace" (FPT.AI), "zerotts:maichi" (ZeroTTS)
-  "video_type": "howto",                    # howto | listicle | tips | facts | promo | story
+  "video_type": "howto",                    # howto | listicle | tips | facts | promo | story | mute (video câm)
   "tone": "hài hước",                       # giọng văn (tùy ý)
   "writing_style": "auto",                  # auto | narrator | essay | dialogue (hai nhân vật) | comedy
   "length": "medium",                       # short | medium | long

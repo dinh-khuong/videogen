@@ -86,6 +86,12 @@ VIDEO_TYPES = {
         intro="1-2 câu dẫn dắt vào câu chuyện.", heading="Tên đoạn ngắn (2-5 từ)",
         rule="- Câu chuyện có mở đầu, cao trào và kết thúc; lời bình giàu hình ảnh, cảm xúc.",
     ),
+    "mute": dict(
+        role="video câm (không lời: chỉ có hình, giọng chỉ ngân \"...\")", parts="các cảnh theo diễn biến",
+        intro="1 câu tả cảnh mở đầu.", heading="Tên cảnh ngắn (2-5 từ)",
+        rule="- Người xem không nghe lời bình: mỗi từ được đọc thành tiếng ngân \"...\" và không có phụ đề, lời bình chỉ dùng để"
+             " chọn hình và quyết định độ dài cảnh. Viết ngắn, mỗi câu tả một hình ảnh cụ thể; cảnh tự kể được câu chuyện.",
+    ),
 }
 
 # Độ dài video: (số phần mặc định, độ dài lời bình mỗi phần)

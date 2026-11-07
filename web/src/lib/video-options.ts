@@ -270,6 +270,8 @@ export const VIDEO_TYPES = {
   facts: { label: "Sự thật thú vị", hint: "Kiến thức gây tò mò" },
   promo: { label: "Quảng cáo", hint: "Giới thiệu sản phẩm, dịch vụ, ưu đãi" },
   story: { label: "Kể chuyện", hint: "Câu chuyện có mở đầu, cao trào, kết" },
+  // Engine thay lời bình bằng "..." đọc bằng ZeroTTS (giọng khác thì dùng zerotts:maichi), không vẽ chữ nào lên hình
+  mute: { label: "Video câm", hint: "Không lời, không chữ trên hình: giọng ZeroTTS chỉ ngân \"...\"" },
 } as const;
 export type VideoType = keyof typeof VIDEO_TYPES;
 

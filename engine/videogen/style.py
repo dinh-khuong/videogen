@@ -8,7 +8,7 @@ PACINGS = ("slow", "normal", "fast")
 TRANSITIONS = ("mix", "fade", "slide", "zoom", "whip", "wipe", "circle", "flash")
 SUBTITLE_STYLES = ("auto", "box", "karaoke", "outline", "none")
 COLOR_FILTERS = ("none", "vivid", "warm", "cool", "cinematic", "vintage", "bw")
-VIDEO_TYPES = ("howto", "listicle", "tips", "facts", "promo", "story")
+VIDEO_TYPES = ("howto", "listicle", "tips", "facts", "promo", "story", "mute")
 DEFAULT_ACCENT = (233, 84, 32)
 
 
@@ -58,6 +58,8 @@ class Style:
     sfx: bool = False               # tiếng "vút" khi chuyển cảnh, tiếng "tách" khi hiện nhãn
     logo: Path | None = None        # ảnh logo ở góc trên phải
     cta: str = ""                   # lời kêu gọi hiện nổi bật ở cuối video
+    # Không có chữ nào trên hình (video câm): không phụ đề, tiêu đề, nhãn, chữ meme, lời kêu gọi, chữ trong cảnh code
+    no_text: bool = False
     # Tiếng khi chuyển cảnh (xem cast.TRANSITION_SOUNDS): default = như cũ (tiếng "vút" theo sfx ở kiểu chuyển trượt/quét)
     transition_sound: str = "default"
     transition_sound_file: Path | None = None  # transition_sound "asset": một file trong Assets cho mọi lần chuyển

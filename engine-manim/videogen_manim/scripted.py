@@ -37,6 +37,14 @@ BANNED_NAMES = {"open", "exec", "eval", "compile", "input", "breakpoint", "globa
 BANNED_ATTRS = {"system", "popen", "fromfile", "tofile", "load", "save", "savez", "savez_compressed", "savetxt",
                 "loadtxt", "genfromtxt", "memmap", "ctypeslib", "file_writer", "window", "write_text",
                 "read_text", "write_bytes", "read_bytes", "unlink"}
+# Video câm (Style.no_text): không có chữ nào trên hình, kể cả chữ, công thức và con số trong cảnh code
+TEXT_NAMES = {"Text", "MarkupText", "Code", "Tex", "MathTex", "TexText", "OldTex", "OldTexText", "SingleStringTex",
+              "StringMobject", "BulletedList", "TexTextFromPresetString", "Title", "BraceLabel", "BraceText",
+              "DecimalNumber", "Integer", "Matrix", "DecimalMatrix", "IntegerMatrix", "TexMatrix", "Textbox"}
+TEXT_ATTRS = {"add_axis_labels", "add_braces_and_labels", "add_coordinate_labels", "add_label", "add_numbers",
+              "get_axis_label", "get_axis_labels", "get_bottom_braces_and_labels", "get_graph_label", "get_number_mobject",
+              "get_side_braces_and_labels", "get_subdivision_braces_and_labels", "get_top_braces_and_labels",
+              "get_x_axis_label", "get_y_axis_label", "include_numbers"}
 # Biến môi trường tiến trình con cần (OpenGL, font, LaTeX); không truyền API key của engine
 PASS_ENV = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "LC_CTYPE", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
             "XDG_CACHE_HOME", "XDG_DATA_DIRS", "FONTCONFIG_PATH", "FONTCONFIG_FILE", "PYTHONUSERBASE", "TEXMFHOME",
@@ -64,8 +72,8 @@ def safe_area(size: tuple[int, int], subtitles: bool) -> tuple[float, float]:
     return round(-h / 2 + h * (0.24 if subtitles else 0.06), 2), round(h / 2 - h * 0.12, 2)
 
 
-def validate(code: str) -> list[str]:
-    """Lỗi cú pháp / phần không được dùng trong code của AI (rỗng = được chạy)."""
+def validate(code: str, no_text: bool = False) -> list[str]:
+    """Lỗi cú pháp / phần không được dùng trong code của AI (rỗng = được chạy). no_text: video câm, cấm cả chữ/số."""
     if len(code) > MAX_CODE_CHARS:
         return [f"code dài {len(code)} ký tự, tối đa {MAX_CODE_CHARS}: viết gọn lại"]
     try:
@@ -91,6 +99,12 @@ def validate(code: str) -> list[str]:
             errors.append(f"dòng {line}: không viết class Scene, chỉ viết thân hàm construct(self)")
         elif isinstance(node, (ast.Global, ast.Nonlocal)):
             errors.append(f"dòng {line}: không dùng global/nonlocal")
+        if no_text:
+            # include_numbers có thể là tham số (NumberLine(include_numbers=True)) hoặc khóa của axis_config
+            name = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
+                    else node.arg if isinstance(node, ast.keyword) else node.value if isinstance(node, ast.Constant) else None)
+            if name in TEXT_NAMES or name in TEXT_ATTRS:
+                errors.append(f"dòng {line}: video câm không có chữ/số trên hình, không dùng '{name}'")
     return list(dict.fromkeys(errors))[:8]
 
 
@@ -102,9 +116,9 @@ def _env() -> dict:
 
 def run_code(code: str, size: tuple[int, int], duration: float, lines: list[tuple[float, float, str]],
              out: Path | None = None, fps: int = 30, safe: tuple[float, float] = (0.0, 0.0),
-             ffmpeg: str | None = None, timeout: float | None = None) -> dict:
+             ffmpeg: str | None = None, timeout: float | None = None, no_text: bool = False) -> dict:
     """Chạy code của một cảnh trong tiến trình con. out=None: chạy thử. Trả về {"ok", "error"?, "seconds", "cut"?}."""
-    errors = validate(code)
+    errors = validate(code, no_text)
     if errors:
         return {"ok": False, "error": "; ".join(errors)}
     with tempfile.TemporaryDirectory(prefix="videogen-manim-") as tmp:
@@ -132,8 +146,10 @@ def _key(*parts) -> str:
 
 
 def render_code_scenes(scenes: list, durations: list[float], size: tuple[int, int], fps: int, out_dir: Path,
-                       safe: tuple[float, float], ffmpeg: str | None = None, workers: int = 2) -> dict[int, Path]:
-    """Clip của các cảnh có code (index -> file mp4). Cảnh code lỗi không có trong kết quả (giữ ảnh như cũ)."""
+                       safe: tuple[float, float], ffmpeg: str | None = None, workers: int = 2,
+                       no_text: bool = False) -> dict[int, Path]:
+    """Clip của các cảnh có code (index -> file mp4). Cảnh code lỗi (hay có chữ khi no_text) không có trong kết quả (giữ
+    ảnh như cũ)."""
     jobs = [i for i, sc in enumerate(scenes) if getattr(sc, "code", None)]
     if not jobs:
         return {}
@@ -145,11 +161,11 @@ def render_code_scenes(scenes: list, durations: list[float], size: tuple[int, in
         # Thêm nửa giây: cảnh sau hòa vào khi cảnh này vẫn đang chạy nốt
         duration = durations[i] + 0.5
         lines = [tuple(b) for b in sc.beats]
-        out = out_dir / f"scene_{i + 1:02d}_{_key(VERSION, sc.code, size, fps, round(duration, 2), lines, safe)}.mp4"
+        out = out_dir / f"scene_{i + 1:02d}_{_key(VERSION, sc.code, size, fps, round(duration, 2), lines, safe, no_text)}.mp4"
         if out.exists():
             return i, out
         partial = out.with_suffix(".part.mp4")
-        result = run_code(sc.code, size, duration, lines, partial, fps, safe, ffmpeg)
+        result = run_code(sc.code, size, duration, lines, partial, fps, safe, ffmpeg, no_text=no_text)
         if not result.get("ok") or not partial.exists():
             partial.unlink(missing_ok=True)
             print(f"      ⚠️  Cảnh {i + 1}: code ManimGL lỗi, dùng hình thường — {result.get('error', '?')}", flush=True)

@@ -665,7 +665,7 @@ class Director:
 
     def _set_code(self, scene: dict, code: str, warnings: list[str]) -> None:
         duration, lines = self._code_timing(scene)
-        result = self.manim.run_code(code, self.frame, duration, lines, safe=self.safe)
+        result = self.manim.run_code(code, self.frame, duration, lines, safe=self.safe, no_text=self.opts.style.no_text)
         if not result.get("ok"):
             warnings.append(f"manim_code LỖI nên CHƯA LƯU — {result.get('error')}. Sửa rồi gửi lại bằng update_scene")
             return
@@ -1104,6 +1104,11 @@ class Director:
         if self.sounds:
             parts.append(f"Âm thanh trong thư viện: {len(self.sounds)} tiếng ngắn (search_sounds, gắn vào câu bằng \"sound\"). "
                          "Chỉ dùng các tiếng này, không có sfx tổng hợp.")
+        if opts.style.no_text:
+            parts.append("VIDEO CÂM: không có chữ nào trên hình. Lời thoại không được đọc (mỗi từ chỉ thành tiếng ngân \"...\") và "
+                         "không có phụ đề: hình phải tự kể câu chuyện. Không dùng title_card, heading, meme top/bottom, pop_text"
+                         + (", manim_code không dùng Text/Tex/số (hệ thống từ chối)" if self.manim else "")
+                         + "; chọn ảnh/clip không có chữ.")
         if self.manim:
             parts.append("Video dựng bằng ManimGL: lập trình hình cho cảnh bằng manim_code (luật HÌNH VẼ BẰNG CODE). "
                          + ("Có LaTeX (Tex)." if self.tex else "Không có LaTeX: công thức viết bằng Text + unicode."))

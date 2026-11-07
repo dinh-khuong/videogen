@@ -527,7 +527,7 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
 
         <div>
           <p className="mb-1.5 text-sm font-medium text-zinc-700">Loại video</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
             {(Object.keys(VIDEO_TYPES) as VideoType[]).map((k) => (
               <Choice key={k} active={s.videoType === k} onClick={() => set("videoType", k)} title={VIDEO_TYPES[k].label}>
                 {VIDEO_TYPES[k].hint}
