@@ -189,6 +189,10 @@ def _zerotts_model_dir(model: str) -> str:
     from zerotts.hub import _ALLOW_PATTERNS
 
     local_dir = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "zerotts" / model.replace("/", "--")
+    # Đã tải đủ rồi thì dùng luôn, không hỏi Hugging Face: snapshot_download luôn gọi API của nó (không có timeout),
+    # máy không ra được huggingface.co (vd IPv6 hỏng) thì treo mãi và danh sách giọng không bao giờ về.
+    if all(any(local_dir.glob(pattern)) for pattern in _ALLOW_PATTERNS):
+        return str(local_dir)
     return snapshot_download(repo_id=model, local_dir=str(local_dir), allow_patterns=_ALLOW_PATTERNS)
 
 
