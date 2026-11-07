@@ -450,6 +450,27 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
 
       <Card className="space-y-3 p-5">
         <div>
+          <h2 className="font-semibold text-zinc-900">Engine dựng hình</h2>
+          <p className="text-sm text-zinc-500">Cùng kịch bản, giọng đọc và âm thanh; chỉ khác cách dựng phần hình.</p>
+        </div>
+        <Segmented<Renderer>
+          value={s.renderer}
+          onChange={(v) => set("renderer", v)}
+          options={(Object.keys(RENDERERS) as Renderer[]).map((k) => ({ value: k, label: RENDERERS[k].label }))}
+        />
+        <p className="text-sm text-zinc-500">
+          {health.data && s.renderer === "manim" && !health.data.manimgl ? (
+            <span className="text-amber-700">
+              Máy chạy engine chưa cài manimgl: chạy <code>pip install -r engine-manim/requirements.txt</code> (cần OpenGL).
+            </span>
+          ) : (
+            RENDERERS[s.renderer].hint
+          )}
+        </p>
+      </Card>
+
+      <Card className="space-y-3 p-5">
+        <div>
           <h2 className="font-semibold text-zinc-900">Mẫu nhanh</h2>
           <p className="text-sm text-zinc-500">Chọn một phong cách có sẵn rồi tinh chỉnh bên dưới.</p>
         </div>
@@ -608,24 +629,6 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
             </select>
           </Field>
         )}
-        <Field
-          label="Engine dựng hình"
-          hint={
-            health.data && s.renderer === "manim" && !health.data.manimgl ? (
-              <span className="text-amber-700">
-                Máy chạy engine chưa cài manimgl: chạy <code>pip install -r engine-manim/requirements.txt</code> (cần OpenGL).
-              </span>
-            ) : (
-              RENDERERS[s.renderer].hint
-            )
-          }
-        >
-          <Segmented<Renderer>
-            value={s.renderer}
-            onChange={(v) => set("renderer", v)}
-            options={(Object.keys(RENDERERS) as Renderer[]).map((k) => ({ value: k, label: RENDERERS[k].label }))}
-          />
-        </Field>
       </Card>
 
       <Card className="space-y-4 p-5">
