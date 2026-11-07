@@ -114,6 +114,30 @@ def _gtts_synthesize(text: str, lang: str, out_path: Path) -> None:
     tmp_path.replace(out_path)
 
 
+SILENCE_BASE = 0.5  # giây
+SILENCE_PER_MARK = 0.15  # cộng thêm cho mỗi dấu: "...." lặng lâu hơn "."
+SILENCE_MAX = 2.0
+
+
+def is_speakable(text: str) -> bool:
+    """Câu có chữ hoặc số để đọc không. Câu chỉ toàn dấu câu ("....", "…") là một nhịp lặng do AI cố ý viết, không giọng nào đọc được
+    (edge-tts không trả audio, gTTS báo "No text to send to TTS API")."""
+    return any(ch.isalnum() for ch in text)
+
+
+def _silent_pause(text: str, out_path: Path) -> None:
+    """Nhịp lặng thay cho câu không có gì để đọc, dài theo số dấu câu."""
+    from .probe import ffmpeg_exe
+
+    marks = sum(not ch.isspace() for ch in text)
+    seconds = min(SILENCE_MAX, SILENCE_BASE + SILENCE_PER_MARK * marks)
+    subprocess.run(
+        [ffmpeg_exe(), "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", f"{seconds:.2f}",
+         "-c:a", "libmp3lame", "-q:a", "3", str(out_path)],
+        check=True, capture_output=True,
+    )
+
+
 FPT_URL = "https://api.fpt.ai/hmi/tts/v5"
 
 
@@ -299,7 +323,10 @@ async def _synthesize_all(
         words_path(raw).unlink(missing_ok=True)
         made_by = "gtts"
         async with semaphore:
-            if provider == "edge":
+            if not is_speakable(job.text):
+                await asyncio.to_thread(_silent_pause, job.text, raw)
+                made_by = "silence"
+            elif provider == "edge":
                 if await _edge_synthesize(job.text, job.voice, job_rate, job_pitch, raw):
                     made_by = "edge"
                 else:
@@ -326,7 +353,7 @@ async def _synthesize_all(
                 await asyncio.to_thread(_gtts_synthesize, job.text, lang, raw)
         # Hậu xử lý: hiệu ứng giọng, cộng tốc độ/cao độ với giọng không tự hỗ trợ
         # (edge-tts tự đổi cả hai, FPT.AI chỉ tự đổi tốc độ, gTTS và ZeroTTS không đổi được gì)
-        filters = audio_filters(
+        filters = [] if made_by == "silence" else audio_filters(
             effect,
             tempo=1.0 if made_by in ("edge", "fpt") else tempo,
             pitch=(1.0 if made_by == "edge" else pitch_factor) * (MALE_PITCH if is_male(job.voice) else 1.0),
