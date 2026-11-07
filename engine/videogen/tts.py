@@ -15,6 +15,7 @@ import json
 import os
 import re
 import subprocess
+import textwrap
 import threading
 import time
 from collections.abc import Callable
@@ -167,6 +168,7 @@ def _fpt_synthesize(text: str, voice: str, rate: str, out_path: Path, api_key: s
 
 
 ZEROTTS_GAP_SEC = 0.12  # khoảng lặng giữa các đoạn khi chia câu dài
+ZEROTTS_MARKS_CHUNK = 80  # ký tự mỗi đoạn với câu chỉ có dấu: đọc cả câu dài một lượt thì hết RAM
 _zerotts_lock = threading.Lock()  # mô hình nặng CPU: tạo lần lượt từng câu, nạp mô hình một lần
 _zerotts_model = None
 
@@ -239,7 +241,10 @@ def _zerotts_synthesize(text: str, voice: str, out_path: Path) -> None:
         tts = _zerotts()
         if voice not in tts.list_voices():
             raise ConfigError(f"Mô hình ZeroTTS không có giọng '{voice}' (có: {', '.join(tts.list_voices())})")
-        audio = concat_with_silence([tts.synthesize(s, voice=voice) for s in segments or [text]], ZEROTTS_GAP_SEC, tts.sample_rate)
+        # Câu chỉ có dấu ("... ....") bị bộ chia câu bỏ hết: tự chia thành đoạn ngắn. Dấu liền nhau dài ("......")
+        # làm mô hình ngốn hàng GB RAM (40 dấu chấm ~9 GB) nên tách thành nhóm tối đa 4 dấu
+        segments = segments or textwrap.wrap(" ".join(re.findall(r"\S{1,4}", text)), ZEROTTS_MARKS_CHUNK) or [text]
+        audio = concat_with_silence([tts.synthesize(s, voice=voice) for s in segments], ZEROTTS_GAP_SEC, tts.sample_rate)
         if not audio.size:
             raise RuntimeError("ZeroTTS không tạo được audio")
         wav = out_path.with_suffix(".zerotts.wav")
