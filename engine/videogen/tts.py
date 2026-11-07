@@ -327,7 +327,8 @@ async def _synthesize_all(
         words_path(raw).unlink(missing_ok=True)
         made_by = "gtts"
         async with semaphore:
-            if not is_speakable(job.text):
+            # ZeroTTS đọc được câu chỉ có dấu ("...": ngập ngừng, ngân giọng); giọng khác không đọc được nên thành nhịp lặng
+            if not is_speakable(job.text) and provider != "zerotts":
                 await asyncio.to_thread(_silent_pause, job.text, raw)
                 made_by = "silence"
             elif provider == "edge":
@@ -351,7 +352,11 @@ async def _synthesize_all(
                 except ConfigError:
                     raise
                 except Exception as e:
-                    print(f"      ⚠️  ZeroTTS lỗi cho '{job.path.stem}' ({e}), chuyển sang gTTS.", flush=True)
+                    if is_speakable(job.text):
+                        print(f"      ⚠️  ZeroTTS lỗi cho '{job.path.stem}' ({e}), chuyển sang gTTS.", flush=True)
+                    else:  # gTTS cũng không đọc được câu chỉ có dấu
+                        await asyncio.to_thread(_silent_pause, job.text, raw)
+                        made_by = "silence"
             if made_by == "gtts":
                 lang = gtts_lang(name) if provider == "gtts" else fallback_lang or job.voice.split("-")[0] or "vi"
                 await asyncio.to_thread(_gtts_synthesize, job.text, lang, raw)
