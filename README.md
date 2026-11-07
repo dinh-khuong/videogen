@@ -185,6 +185,27 @@ npm run build && npm start      # chạy ổn định, nhanh hơn
 
 Trang **Tổng quan** có mục "Engine Python": nếu thiếu API key, thiếu thư viện Python hoặc thiếu font tiếng Việt, mục này sẽ báo rõ cần sửa gì.
 
+## Bản desktop (Electron)
+
+`desktop/` bọc chính web app này thành ứng dụng cửa sổ riêng, không cần mở trình duyệt hay chạy `npm run dev`. App tự chạy server web (build dạng standalone) bằng Node đi kèm trên `127.0.0.1:34010` rồi hiện nó trong cửa sổ; web, database, hàng đợi job và engine Python vẫn chạy y như bản web.
+
+```bash
+cd desktop
+npm install
+npm run stage     # build web (Node theo web/.nvmrc) + gom engine, Node vào desktop/.stage/ (lần đầu lâu vì npm ci + next build)
+npm start         # mở cửa sổ app
+npm run pack      # đóng gói thành thư mục chạy được ngay: desktop/dist/linux-unpacked/videogen-studio
+npm run dist      # bộ cài: desktop/dist/VideoGen Studio-<version>.AppImage (~200 MB, kèm Electron + Node)
+```
+
+Đã build và chạy thử trên Linux. `electron-builder.yml` có khai báo thêm Windows (NSIS) và macOS (dmg) nhưng chưa build thử; mỗi hệ điều hành phải build trên chính nó vì `stage` đóng gói bản Node đang chạy.
+
+- **Dữ liệu** (database, assets, video) nằm trong thư mục dữ liệu người dùng của app (Linux: `~/.config/VideoGen Studio/data`), tách khỏi `data/` của repo. Muốn dùng dữ liệu cũ, đặt `DATA_DIR=/duong/dan/data` trước khi mở app (tắt `npm run dev` trước, vì hai server cùng chạy hàng đợi job trên một database sẽ dựng trùng video). API key nhập ở trang **Token API** và lưu trong database đó.
+- **Vẫn cần Python, ffmpeg và Tesseract trên máy** như phần Cài đặt: bản đóng gói chỉ kèm mã engine (`engine/`, `engine-manim/`), chưa kèm Python và các thư viện của nó. Dùng `PYTHON_BIN=/duong/dan/python` để chọn Python khác.
+- Cổng `34010` cố định để cài đặt form và giao diện sáng/tối (lưu theo origin) còn nguyên giữa các lần mở; bận thì app tự lấy cổng khác (`VIDEOGEN_PORT` để đổi).
+- Đóng app khi còn video đang dựng, app sẽ hỏi lại; thoát là dừng cả engine và ffmpeg.
+- `VIDEOGEN_URL=http://localhost:3400 npm start` mở cửa sổ vào một server đang chạy sẵn (vd `npm run dev`) thay vì tự chạy server, tiện khi sửa giao diện.
+
 ## Nhập ảnh từ dataset (Hugging Face)
 
 Đưa cả bộ ảnh của một dataset vào Assets, ví dụ [not-lain/meme-dataset](https://huggingface.co/datasets/not-lain/meme-dataset). Chạy web app trước (`npm run dev`), rồi trong thư mục `web/`:
@@ -320,6 +341,9 @@ web/                         # Next.js: giao diện + API + CRM
   src/lib/video-options.ts   # danh sách giọng, ngôn ngữ, loại video, phong cách, mẫu nhanh (dùng chung client/server)
   src/lib/server/            # db + schema (SQLite qua Drizzle ORM), runner (hàng đợi job), analyzer (hàng đợi phân tích asset), ingest, tokens (token API truyền cho engine), repo
   drizzle/                   # file migration SQL do drizzle-kit sinh (áp dụng tự động khi server mở database)
+desktop/                     # Electron: bản desktop bọc web/ (chạy server standalone + cửa sổ), không chứa logic nghiệp vụ
+  src/main.js                # cửa sổ, vòng đời app, hỏi lại khi thoát lúc còn job; src/backend.js: chạy/tắt server
+  scripts/stage.mjs          # build web standalone + gom engine, Node vào .stage/ cho electron-builder
 data/                        # dữ liệu local (tự tạo khi chạy)
 ```
 

@@ -1,0 +1,29 @@
+# Đóng gói bản desktop: `npm run pack` (thư mục chạy được ngay, trong dist/) hoặc `npm run dist` (bộ cài).
+# Chỉ mã vỏ Electron nằm trong app.asar; web, engine và Node là file thường trong resources/ vì phải chạy ngoài asar (xem src/main.js).
+appId: com.videogen.studio
+productName: VideoGen Studio
+directories:
+  output: dist
+  buildResources: build
+files:
+  - src/**
+  - package.json
+# resources/app (web) do scripts/after-pack.cjs chép vào, vì extraResources không giữ node_modules
+afterPack: scripts/after-pack.cjs
+extraResources:
+  - { from: .stage/engine, to: engine }
+  - { from: .stage/engine-manim, to: engine-manim }
+  - { from: .stage/node, to: node }
+linux:
+  executableName: videogen-studio
+  syncDesktopName: true
+  category: AudioVideo
+  icon: build/icon.png
+  target: [AppImage]
+win:
+  icon: build/icon.png
+  target: [nsis]
+mac:
+  icon: build/icon.png
+  category: public.app-category.video
+  target: [dmg]
