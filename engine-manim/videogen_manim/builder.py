@@ -30,6 +30,7 @@ from manimlib.camera import camera as camera_module
 from manimlib.mobject.mobject import Group, Mobject
 from manimlib.scene.scene import Scene as ManimScene
 
+from .scripted import render_code_scenes, safe_area
 from .mobjects import (
     BLACK, WHITE, Canvas, Element, Subtitles, Typography, VideoMobject, accent_circle, full_frame_rect, hex_color,
     image_mobject, layer_element, place,
@@ -86,7 +87,8 @@ class _Background:
                 self.rects = [(0, 0, w, h), (x, y, fw, fh)]
             else:
                 video = VideoMobject(seg.path, (w, h), ctx.fps, ctx.cache_dir, ctx.ffmpeg, cover=True, grade=grade)
-                self.push = pacing.clip_push  # zoom chậm vào giữa cho sinh động
+                if seg.style != "exact":  # hình vẽ bằng code: giữ nguyên khung, zoom sẽ cắt mất chữ/công thức
+                    self.push = pacing.clip_push  # zoom chậm vào giữa cho sinh động
                 self.mobs = [video]
                 self.rects = [(0, 0, w, h)]
             self.videos = [video]
@@ -412,6 +414,12 @@ def build_video(
         size = frame_size = ASPECTS[aspect]
     work = work_dir or out_path.parent
     timeline = plan_timeline(scenes, style)
+    # Cảnh Đạo diễn AI vẽ bằng code: clip dựng sẵn, đúng thời lượng giọng đọc, thay cho ảnh của cảnh
+    code_clips = render_code_scenes(scenes, timeline.durations, size, fps, work / "manim_code",
+                                    safe_area(size, style.subtitles_for(size) != "none"), ffmpeg_exe())
+    for i, clip in code_clips.items():
+        timeline.segments[i] = [Segment(clip, "video", "exact")]
+        timeline.motions[i] = [None]
     audio = _write_wav(audio_track(scenes, timeline, style, music_path, music_volume),
                        work / f"{out_path.stem}.temp-audio.wav")
     try:

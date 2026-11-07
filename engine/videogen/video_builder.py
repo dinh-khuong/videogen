@@ -51,7 +51,9 @@ class Segment:
     """Một đoạn hình trong scene: ảnh (Ken Burns) hoặc clip video."""
     path: Path
     media: str = "image"  # image | video
-    style: str = "cover"  # cover: phủ kín khung (làm nền) | frame: hiện trọn vẹn làm nội dung chính
+    # cover: phủ kín khung (làm nền) | frame: hiện trọn vẹn làm nội dung chính | exact: clip đúng khung, không zoom
+    # (hình vẽ bằng code ManimGL)
+    style: str = "cover"
 
 
 @dataclass
@@ -84,6 +86,10 @@ class Scene:
     motion: str | None = None
     # Tiếng phát khi chuyển vào scene này (tên trong sfx.named | file âm thanh); None: theo style (tiếng "vút" mặc định)
     enter_sound: str | Path | None = None
+    # Hình vẽ bằng code ManimGL (Đạo diễn AI, renderer manim): thân construct() và các câu thoại (bắt đầu, kết thúc, lời)
+    # tính bằng giây trong scene. Renderer classic bỏ qua, dùng segments; code lỗi khi dựng cũng quay về segments.
+    code: str | None = None
+    beats: list[tuple[float, float, str]] = field(default_factory=list)
 
 
 @dataclass

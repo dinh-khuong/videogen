@@ -592,21 +592,22 @@ def _transition_sounds(scene_steps: list[Step | None], opts: Options) -> list[st
     return [None, *([fixed] * (len(scene_steps) - 1))]
 
 
-def renderer_for(name: str):
-    """Hàm dựng video (cùng chữ ký với video_builder.build_video) của renderer `name`.
-
-    ManimGL nằm ở engine-manim/ cạnh engine/ (đổi bằng MANIM_ENGINE_DIR) và chỉ chứa phần dựng hình: nó dùng các scene,
-    timeline và track âm thanh của engine này."""
-    if name != "manim":
-        return build_video
+def manim_module():
+    """Gói videogen_manim (renderer ManimGL). Nằm ở engine-manim/ cạnh engine/ (đổi bằng MANIM_ENGINE_DIR) và chỉ chứa
+    phần dựng hình: nó dùng các scene, timeline và track âm thanh của engine này."""
     manim_dir = str(Path(os.getenv("MANIM_ENGINE_DIR") or ENGINE_DIR.parent / "engine-manim").resolve())
     if manim_dir not in sys.path:
         sys.path.insert(0, manim_dir)
     try:
-        from videogen_manim import build_video as build_manim
+        import videogen_manim
     except ImportError as e:
         raise ConfigError(f"Renderer ManimGL chưa sẵn sàng ({e}): pip install -r engine-manim/requirements.txt") from e
-    return build_manim
+    return videogen_manim
+
+
+def renderer_for(name: str):
+    """Hàm dựng video (cùng chữ ký với video_builder.build_video) của renderer `name`."""
+    return manim_module().build_video if name == "manim" else build_video
 
 
 def _style_for(image: StepImage, opts: Options) -> str:
@@ -812,6 +813,14 @@ def run(
                 overlays.append(pop_text_layer(line["pop_text"], size, fonts, style.accent, show, max(pop_end, show + 1.2)))
         return overlays, clips, camera, sounds
 
+    def beats(step: Step, path: Path | None) -> list[tuple[float, float, str]]:
+        """Câu thoại của cảnh (bắt đầu, kết thúc, lời) tính bằng giây trong cảnh: để code ManimGL đồng bộ với lời đọc."""
+        lines = step.acted_lines()
+        times = load_line_times(path) if path and lines else None
+        if not times or len(times) != len(lines):
+            return []
+        return [(head + span["start"], head + span["end"], line["text"]) for line, span in zip(lines, times)]
+
     def scene(images: list[StepImage], key: str, narration: str, overlays: list[Layer | None], pop: bool,
               step: Step | None = None, not_before: float = 0.0, index: int = -1) -> Scene:
         path = audio.get(key)
@@ -827,10 +836,12 @@ def run(
             else:
                 layers.append(sticker_layer(lay.path, size, taken, max(0.25, not_before), None))
         extra, line_clips, camera, sounds = acting(step, index, path, not_before, taken) if step else ([], [], [], [])
+        code = step.manim_code if step and opts.renderer == "manim" else None
         return Scene(
             segments=segments(images), audio_path=path, narration=narration, overlays=layers + [o for o in extra if o],
             words=load_words(path) if path else None, pops=[0.2] if pop and layers else [], camera=camera, sounds=sounds,
             clips=clips + line_clips, motion=motion_for(step, index) if step else None,
+            code=code, beats=beats(step, path) if code else [],
         )
 
     if director:

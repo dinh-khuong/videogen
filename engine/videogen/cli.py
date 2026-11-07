@@ -21,6 +21,8 @@ Lệnh dành cho web app:
 """
 import argparse
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -388,6 +390,10 @@ def cmd_doctor(argv: list[str]) -> int:
             report["manimgl"] = version("manimgl")
         except PackageNotFoundError:
             report["manimgl"] = None
+        # Công thức Tex trong cảnh Đạo diễn AI vẽ bằng code: cần latex, dvisvgm và gói preview (mẫu "basic" của ManimGL)
+        kpse = shutil.which("kpsewhich")
+        report["manim_tex"] = bool(shutil.which("latex") and shutil.which("dvisvgm") and kpse and subprocess.run(
+            [kpse, "preview.sty"], capture_output=True, text=True).stdout.strip())
     except Exception as e:
         report["problems"].append(f"{type(e).__name__}: {e} (chạy: pip install -r requirements.txt)")
     report["ok"] = not report["problems"]

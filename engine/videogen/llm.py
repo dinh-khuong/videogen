@@ -157,6 +157,9 @@ class Step:
     # Tiếng phát khi chuyển VÀO cảnh này (style.transition_sound "auto"): tên tiếng tổng hợp (cast.TRANSITION_NAMES)
     # hoặc id âm thanh thư viện; None = hệ thống tự chọn
     transition_sound: str | None = None
+    # Code ManimGL (thân construct) Đạo diễn AI viết để vẽ hình của cảnh (phương trình, đồ thị...) khi dựng bằng renderer
+    # manim; renderer classic và code lỗi dùng visuals như thường
+    manim_code: str | None = None
 
     def acted_lines(self) -> list[dict]:
         return acted(self.lines, self.narration)
@@ -456,6 +459,7 @@ def parse_script(data: dict, default_title: str) -> Script:
                 overlay=normalize_overlay(s.get("overlay")),
                 motion=s.get("motion") if s.get("motion") in SCENE_MOTIONS else None,
                 transition_sound=" ".join(str(s.get("transition_sound") or "").split())[:80] or None,
+                manim_code=str(s.get("manim_code") or "").strip("\n") or None,
             )
         )
     if not steps or any(not st.narration for st in steps):

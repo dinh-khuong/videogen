@@ -145,6 +145,48 @@ FAST_VISUAL_RULE = """- Hình: nhịp dựng NHANH, DỒN DẬP — hình đổi
   Nếu chưa có hình phù hợp, đặt fallback_query (tiếng Anh) để hệ thống tự tìm ảnh. Không dùng lặp một hình cho nhiều cảnh."""
 MIN_IMAGE_SHARE = 0.4  # nhịp nhanh: tỉ lệ ảnh tối thiểu trong các hình chính (dưới mức này là "toàn clip")
 
+# Video dựng bằng ManimGL (opts.renderer "manim"): AI tự lập trình hình của cảnh, nhất là video STEM
+MANIM_RULE = """HÌNH VẼ BẰNG CODE — video này dựng bằng ManimGL (thư viện hoạt ảnh toán học của 3Blue1Brown). Ưu tiên cao, trên các luật
+về hình/meme ở trên:
+- Video về toán, lý, hóa, sinh, tin học, kỹ thuật, kinh tế lượng... (STEM): hình chính của cảnh là HOẠT ẢNH DO BẠN LẬP TRÌNH
+  bằng "manim_code" — phương trình biến đổi từng bước, đồ thị hàm số, hệ trục, vector, hình học, sơ đồ, mô phỏng chuyển động,
+  bảng số, con số chạy — chứ không phải ghép ảnh. Mọi cảnh giải thích kiến thức đều nên có manim_code; ảnh/clip/meme chỉ
+  dùng cho chỗ cần ảnh thật (người, nơi chốn, hiện tượng ngoài đời) hoặc miếng hài.
+- Cảnh có manim_code không cần visuals/fallback_query (nếu có, chúng chỉ dùng khi code lỗi lúc dựng).
+- manim_code là THÂN HÀM construct(self) của ManimGL (KHÔNG phải Manim Community): không viết class, không import manim —
+  mọi tên của manimlib, np, math có sẵn. Dùng ShowCreation (không có Create), Tex (không có MathTex), Text, Axes, NumberPlane,
+  axes.get_graph(f, color=...), axes.c2p(x, y), ParametricCurve, VGroup, Arrow, Vector, Dot, Line, Brace, SurroundingRectangle,
+  DecimalNumber, ValueTracker + always_redraw / add_updater, ReplacementTransform, TransformMatchingTex, FadeIn, FadeOut,
+  Write, Indicate, LaggedStart, mob.animate.shift(...). Màu: BLUE, YELLOW, RED, GREEN, TEAL, ORANGE, PURPLE, WHITE, GREY.
+  Nền đã tối sẵn.
+- Khung hình: x từ -{w} tới {w}, y từ -{h} tới {h} (hằng FRAME_W, FRAME_H). Đặt nội dung trong vùng y từ {safe_bottom} tới
+  {safe_top} (SAFE_BOTTOM, SAFE_TOP): phía dưới là phụ đề, phía trên là nhãn cảnh. Chữ không được tràn khung.
+- ĐỒNG BỘ VỚI LỜI ĐỌC: self.sync(i) chờ tới lúc câu thoại thứ i của cảnh (0 = câu đầu, theo thứ tự "lines") bắt đầu đọc —
+  gọi trước hoạt ảnh minh họa câu đó. self.wait_until(t) chờ tới giây t của cảnh. LINES[i].start/.end/.text và DURATION
+  (giây) cũng có sẵn. Mỗi self.play nên 0.5-2 giây (run_time=...). Tổng hoạt ảnh không vượt thời lượng cảnh (phần thừa bị
+  cắt); hết code thì hình đứng yên tới hết cảnh, nên rải hoạt ảnh theo từng câu.
+- {tex_rule}
+- Chữ trong hình ngắn (nhãn, công thức, con số), không chép lời thoại — đã có phụ đề. Text(..., font_size=36-56).
+- Code gọn (≤ 60 dòng). Hệ thống CHẠY THỬ code ngay khi add_scene/update_scene: nếu lỗi, code KHÔNG được lưu và bạn nhận
+  thông báo lỗi kèm số dòng — sửa và gửi lại bằng update_scene (manim_code).
+Ví dụ:
+axes = Axes((-3, 3), (-1, 9), width=6, height=4.5)
+graph = axes.get_graph(lambda x: x**2, color=YELLOW)
+self.play(ShowCreation(axes))
+self.sync(1)
+self.play(ShowCreation(graph), run_time=1.5)
+dot = Dot(axes.c2p(2, 4), color=RED)
+label = Text("(2, 4)", font_size=36).next_to(dot, RIGHT)
+self.sync(2)
+self.play(FadeIn(dot), Write(label))
+
+"""
+TEX_RULE = "Công thức: Tex(r\"\\frac{a}{b} = c^2\") (LaTeX, chế độ toán), TexText cho chữ có công thức xen giữa."
+NO_TEX_RULE = ("Máy dựng chưa có LaTeX: KHÔNG dùng Tex/TexText. Viết công thức bằng Text với ký hiệu unicode "
+               "(x², xⁿ, √, π, ∫, Σ, Δ, ≤, ≥, ≠, →, ∞, ½, ·, ×, ÷), phân số thì xếp tử/mẫu bằng VGroup + Line.")
+MANIM_PROP = {"type": "string", "description": "Code ManimGL vẽ hình của cảnh (thân hàm construct(self), xem luật HÌNH VẼ BẰNG "
+                                              "CODE). Chuỗi rỗng để bỏ."}
+
 # Từ khóa để đổi sfx tổng hợp AI lỡ dùng sang tiếng thật trong thư viện
 SFX_KEYWORDS = {
     "boom": "boom vine bùm nổ explosion", "ding": "ding ting chuông bell correct", "whoosh": "whoosh vút swoosh",
@@ -322,6 +364,16 @@ class Director:
         self.registry, self.video_registry = UrlRegistry(), UrlRegistry()
         self._image_pool: ProviderPool | None = None
         self._video_pool: VideoProviderPool | None = None
+        # Dựng bằng ManimGL: AI được viết code vẽ hình cho cảnh, code được chạy thử ngay để AI tự sửa lỗi
+        self.manim = None
+        if opts.renderer == "manim":
+            from .pipeline import manim_module
+            from .video_builder import ASPECTS, split_sizes
+
+            self.manim = manim_module().scripted
+            self.frame = split_sizes()[0] if opts.bg_video else ASPECTS[opts.aspect]
+            self.safe = self.manim.safe_area(self.frame, opts.style.subtitles_for(self.frame) != "none")
+            self.tex = self.manim.tex_available()
         if opts.base_script:
             self._load_base(opts.base_script)
 
@@ -593,6 +645,38 @@ class Director:
                 scene["transition_sound"] = sound
             else:
                 warnings.append(f"transition_sound '{sound}' không có (dùng {', '.join(TRANSITION_NAMES)} hoặc id trong danh sách)")
+        # Sau cùng: chạy thử code với lời thoại mới nhất của cảnh
+        if "manim_code" in args and self.manim:
+            code = str(args.get("manim_code") or "").strip("\n")
+            if code.strip():
+                self._set_code(scene, code, warnings)
+            else:
+                scene.pop("manim_code", None)
+
+    def _code_timing(self, scene: dict) -> tuple[float, list[tuple[float, float, str]]]:
+        """Thời lượng ước tính của cảnh và từng câu thoại (bắt đầu, kết thúc, lời) như lúc dựng: lặng đầu cảnh rồi tới câu."""
+        rate = int(self.voice_rate().rstrip("%"))
+        t, lines = self.opts.style.timing.head, []
+        for l in scene["lines"]:
+            d = _line_seconds(l, rate)
+            lines.append((round(t, 2), round(t + d, 2), l["text"]))
+            t += d
+        return self._scene_seconds(scene), lines
+
+    def _set_code(self, scene: dict, code: str, warnings: list[str]) -> None:
+        duration, lines = self._code_timing(scene)
+        result = self.manim.run_code(code, self.frame, duration, lines, safe=self.safe)
+        if not result.get("ok"):
+            warnings.append(f"manim_code LỖI nên CHƯA LƯU — {result.get('error')}. Sửa rồi gửi lại bằng update_scene")
+            return
+        scene["manim_code"] = code
+        seconds = float(result.get("seconds") or 0)
+        if seconds > duration + 0.3:
+            warnings.append(f"hoạt ảnh dài {seconds:.1f}s nhưng cảnh chỉ ~{duration:.1f}s: phần cuối sẽ bị cắt (bớt wait/run_time, "
+                            "đồng bộ bằng self.sync(i))")
+        elif seconds < duration * 0.35 and len(lines) > 1:
+            warnings.append(f"hoạt ảnh chỉ {seconds:.1f}s trong cảnh ~{duration:.1f}s: hình đứng yên phần lớn cảnh, thêm hoạt ảnh "
+                            "cho từng câu (self.sync(i))")
 
     def _find(self, scene_id: str) -> int | None:
         return next((i for i, s in enumerate(self.scenes) if s["id"] == scene_id), None)
@@ -643,8 +727,10 @@ class Director:
         pos = self._find(scene["id"]) + 1
         msg = f"{verb} cảnh {scene['id']} (vị trí {pos}/{len(self.scenes)}, ~{self._scene_seconds(scene):.0f}s). " \
               f"Tổng ~{self.total_seconds():.0f}s / mục tiêu ~{self.target_seconds()}s."
-        if not scene["visuals"] and not scene.get("fallback_query"):
-            msg += " Cảnh chưa có hình: thêm visuals hoặc fallback_query."
+        if not scene["visuals"] and not scene.get("fallback_query") and not scene.get("manim_code"):
+            msg += " Cảnh chưa có hình: thêm " + ("manim_code, " if self.manim else "") + "visuals hoặc fallback_query."
+        elif scene.get("manim_code"):
+            msg += " Code Manim chạy thử OK."
         return msg + (" Lưu ý: " + "; ".join(warnings) + "." if warnings else "")
 
     def add_scene(self, position: int | None = None, **args) -> str:
@@ -769,7 +855,7 @@ class Director:
                 notes.append(f"Đang có {have} {label}, người dùng muốn "
                              + ("KHÔNG dùng." if target == 0 else f"đúng {target}.") + f" Bớt {have - target} {kind} meme.")
         if self.interval():
-            for s in self.scenes:
+            for s in [s for s in self.scenes if not s.get("manim_code")]:  # cảnh vẽ bằng code không đổi hình
                 need, have = self.visuals_needed(s), len(s["visuals"])
                 if have and (have < need or have > need + 1):  # sai lệch 1 hình thì vẫn coi là đúng nhịp
                     notes.append(f"{s['id']} ~{self._scene_seconds(s):.0f}s có {have} hình, cần ~{need} hình để đổi hình mỗi "
@@ -838,8 +924,12 @@ class Director:
             notes.append(f"{len(flat)}/{len(moods)} câu không có \"!\", \"?\" hay \"...\" (vd \"{_oneline(flat[0], 50)}\"): "
                          "giọng AI sẽ đọc phẳng, thêm nhấn nhá/ngập ngừng ở chỗ cần.")
         for s in self.scenes:
-            if not s["visuals"] and not s.get("fallback_query"):
+            if not s["visuals"] and not s.get("fallback_query") and not s.get("manim_code"):
                 notes.append(f"{s['id']} không có hình (sẽ chỉ là nền chữ).")
+        coded = sum(1 for s in self.scenes if s.get("manim_code"))
+        if self.manim and coded < len(self.scenes) / 2:
+            notes.append(f"Video dựng bằng ManimGL nhưng mới {coded}/{len(self.scenes)} cảnh có manim_code: cảnh giải thích kiến thức "
+                         "(STEM) nên là hoạt ảnh tự lập trình — phương trình, đồ thị, hình học — thay vì ảnh ghép.")
         used = Counter(v for s in self.scenes for v in s["visuals"])
         repeated = [v for v, n in used.items() if n > 1]
         if repeated:
@@ -915,7 +1005,8 @@ class Director:
                 notes.append("Chưa chọn tiếng chuyển cảnh nào (transition_sound): đặt cho các cảnh từ cảnh 2, hợp nhịp từng chỗ "
                              "chuyển (bỏ trống thì hệ thống tự dùng tiếng \"vút\").")
         clips = [a for a in self.library.values() if a.kind == "video"] + [m for m in self.web.values() if m["media"] == "video"]
-        moving = sum(1 for s in self.scenes if s.get("overlay") or any(self._kind_of(v) == "video" for v in s["visuals"])
+        moving = sum(1 for s in self.scenes if s.get("overlay") or s.get("manim_code")
+                     or any(self._kind_of(v) == "video" for v in s["visuals"])
                      or any(self._kind_of(l.get("sticker", "")) == "video" for l in s["lines"]))
         if len(self.scenes) >= 3 and moving < max(1, len(self.scenes) // 3):
             hint = "lồng clip (overlay) lên cảnh ảnh, hoặc dùng clip reaction làm sticker" if clips \
@@ -950,6 +1041,8 @@ class Director:
                                  s.get("transition_sound") and f"tiếng chuyển cảnh {s['transition_sound']}")
                      if x]
             visuals = ", ".join(s["visuals"]) or (f"(tự tìm: {s['fallback_query']})" if s.get("fallback_query") else "(KHÔNG CÓ HÌNH)")
+            if s.get("manim_code"):
+                visuals = f"code Manim {len(s['manim_code'].splitlines())} dòng" + (f" (dự phòng: {visuals})" if s["visuals"] or s.get("fallback_query") else "")
             out.append(f"{k}. {s['id']} ~{self._scene_seconds(s):.0f}s | hình: {visuals}" + (f" | {'; '.join(extra)}" if extra else ""))
             for l in s["lines"]:
                 fx = [f"{k2}={l[k2]}" for k2 in ("voice", "sfx", "sound", "camera", "sticker", "pop_text") if l.get(k2)]
@@ -1011,6 +1104,9 @@ class Director:
         if self.sounds:
             parts.append(f"Âm thanh trong thư viện: {len(self.sounds)} tiếng ngắn (search_sounds, gắn vào câu bằng \"sound\"). "
                          "Chỉ dùng các tiếng này, không có sfx tổng hợp.")
+        if self.manim:
+            parts.append("Video dựng bằng ManimGL: lập trình hình cho cảnh bằng manim_code (luật HÌNH VẼ BẰNG CODE). "
+                         + ("Có LaTeX (Tex)." if self.tex else "Không có LaTeX: công thức viết bằng Text + unicode."))
         if self.transitions:
             pool = "\n".join(a.catalog_line() for a in list(self.transition_pool.values())[:15])
             parts.append("Tiếng chuyển cảnh: bạn chọn cho từng cảnh (từ cảnh 2) bằng \"transition_sound\" — phát đúng lúc chuyển "
@@ -1100,6 +1196,8 @@ class Director:
                                       for i, (v, n) in enumerate(zip(self.speakers, self.voice_cast.names)))}
             if self.transitions:
                 params["transition_sound"] = TRANSITION_PROP
+            if self.manim:
+                params["manim_code"] = MANIM_PROP
             if self.sounds:
                 props.pop("sfx", None)
                 props["sound"] = SOUND_PROP
@@ -1123,6 +1221,11 @@ class Director:
                   .replace("{max_points}", str(self.max_points())))
         if self.cast_rule:
             system += "\n\nGIỌNG ĐỌC (người dùng đặt, ưu tiên hơn luật về giọng phụ ở trên): " + self.cast_rule
+        if self.manim:
+            fw, fh = self.manim.frame_units(self.frame)
+            system += "\n\n" + (MANIM_RULE.replace("{w}", f"{fw / 2:.2f}").replace("{h}", f"{fh / 2:.2f}")
+                                .replace("{safe_bottom}", f"{self.safe[0]:g}").replace("{safe_top}", f"{self.safe[1]:g}")
+                                .replace("{tex_rule}", TEX_RULE if self.tex else NO_TEX_RULE)).strip()
         tools = self._tools()
         messages: list[dict] = [
             {"role": "system", "content": system.replace("{language}", self.opts.language)},
@@ -1218,6 +1321,8 @@ class Director:
                 step["motion"] = sc["motion"]
             if sc.get("transition_sound"):
                 step["transition_sound"] = sc["transition_sound"]
+            if sc.get("manim_code"):
+                step["manim_code"] = sc["manim_code"]
             steps.append(step)
         meta = self.meta or {}
         return parse_script({
@@ -1256,6 +1361,8 @@ class Director:
             if step.get("transition_sound"):
                 base["transition_sound"] = step["transition_sound"]
             self._apply(scene, base, [])
+            if step.get("manim_code") and self.manim:  # code của bản trước đã chạy được, không chạy thử lại
+                scene["manim_code"] = step["manim_code"]
             if scene["lines"]:
                 self.scenes.append(scene)
                 self.next_scene += 1

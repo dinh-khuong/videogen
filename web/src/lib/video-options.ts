@@ -308,7 +308,8 @@ export const RENDERERS = {
   classic: { label: "Cổ điển (moviepy)", hint: "Ảnh chuyển động Ken Burns, chữ vẽ bằng Pillow. Ổn định, dùng từ trước tới nay." },
   manim: {
     label: "ManimGL",
-    hint: "Dựng hình bằng Manim (3Blue1Brown), render bằng OpenGL, phụ đề chữ vector (cần cài manimgl). Cùng giọng đọc và âm thanh.",
+    hint:
+      "Dựng hình bằng Manim (3Blue1Brown), render bằng OpenGL (cần cài manimgl). Đạo diễn AI tự viết code Manim cho từng cảnh: phương trình, đồ thị, hình học, mô phỏng — hợp video STEM. Cùng giọng đọc và âm thanh.",
   },
 } as const;
 export type Renderer = keyof typeof RENDERERS;

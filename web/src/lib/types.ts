@@ -117,6 +117,8 @@ export type ScriptStep = {
   motion?: string | null;
   /** Tiếng khi chuyển vào cảnh này (Đạo diễn AI chọn khi tiếng chuyển cảnh là "AI chọn"): tên tiếng có sẵn hoặc id âm thanh trong Assets */
   transition_sound?: string | null;
+  /** Code ManimGL (thân construct) Đạo diễn AI viết để vẽ hình cảnh khi dựng bằng ManimGL; dựng cổ điển thì dùng hình như thường */
+  manim_code?: string | null;
 };
 
 export type ScriptLine = {
@@ -344,6 +346,8 @@ export type EngineHealth = {
   voice?: string;
   /** phiên bản manimgl đã cài (engine ManimGL), null = chưa cài */
   manimgl?: string | null;
+  /** có LaTeX cho công thức Tex trong cảnh Đạo diễn AI vẽ bằng code ManimGL */
+  manim_tex?: boolean;
   /** có FPT_AI_API_KEY (giọng FPT.AI) */
   fpt_tts?: boolean;
   /** đã cài thư viện zerotts (giọng ZeroTTS chạy trên máy) */

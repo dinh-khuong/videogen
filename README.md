@@ -15,7 +15,7 @@ Quy trình tạo một video: **chủ đề** → DeepSeek viết kịch bản (
 
 - **web/**: toàn bộ phần CRM và quản lý, gồm giao diện, API, database SQLite và hàng đợi job. Web không tự dựng video.
 - **engine/**: toàn bộ phần tạo video. Engine không biết gì về database: nó nhận một file spec JSON và trả về `result.json`. Web app đưa kết quả đó vào thư viện.
-- **engine-manim/**: renderer thứ hai của engine, dựng hình bằng [ManimGL](https://github.com/3b1b/manim) thay cho moviepy + Pillow. Chỉ chứa phần dựng hình: kịch bản, ảnh/clip, giọng đọc, hiệu ứng và trộn âm thanh, cấu hình và spec job đều dùng của `engine/`, nên cùng một job cho ra cùng giọng đọc và cùng track âm thanh. Chọn bằng ô **Engine dựng hình** trong form tạo video (spec `"renderer": "manim"`); job cũ và mặc định vẫn dùng renderer cũ.
+- **engine-manim/**: renderer thứ hai của engine, dựng hình bằng [ManimGL](https://github.com/3b1b/manim) thay cho moviepy + Pillow. Chỉ chứa phần dựng hình: kịch bản, ảnh/clip, giọng đọc, hiệu ứng và trộn âm thanh, cấu hình và spec job đều dùng của `engine/`, nên cùng một job cho ra cùng giọng đọc và cùng track âm thanh. Chọn bằng ô **Engine dựng hình** trong form tạo video (spec `"renderer": "manim"`); job cũ và mặc định vẫn dùng renderer cũ. Khi dựng bằng ManimGL, **Đạo diễn AI** còn tự viết code Manim cho từng cảnh (trường `manim_code` của bước: phương trình, đồ thị, hình học, mô phỏng — hợp video STEM), đồng bộ với từng câu thoại; code được chạy thử ngay để AI tự sửa lỗi, cảnh code lỗi lúc dựng quay về ảnh như thường.
 - **data/**: dữ liệu local, gồm `app.db` (SQLite), `media/` (assets, video, thumbnail) và `jobs/` (thư mục làm việc của từng job). Thư mục này không được commit.
 
 ## Tính năng
@@ -169,7 +169,7 @@ npm install
 
 Nếu bạn dùng virtualenv, đặt nó ở `engine/.venv`; web app sẽ tự dùng Python trong đó. Cách khác là đặt `PYTHON_BIN` trong `web/.env.local` (xem `web/.env.example`).
 
-Renderer ManimGL (tùy chọn): `pip install -r engine-manim/requirements.txt` vào cùng môi trường Python (cài `manimgl`; cần OpenGL 3.3+ — card đồ họa hoặc Mesa, máy không màn hình dùng EGL — và Pango). Engine tự tìm `engine-manim/` cạnh `engine/` (đổi bằng biến `MANIM_ENGINE_DIR`); `python -m videogen doctor` cho biết đã cài `manimgl` chưa.
+Renderer ManimGL (tùy chọn): `pip install -r engine-manim/requirements.txt` vào cùng môi trường Python (cài `manimgl`; cần OpenGL 3.3+ — card đồ họa hoặc Mesa, máy không màn hình dùng EGL — và Pango). Engine tự tìm `engine-manim/` cạnh `engine/` (đổi bằng biến `MANIM_ENGINE_DIR`); `python -m videogen doctor` cho biết đã cài `manimgl` chưa và có LaTeX cho công thức `Tex` chưa (`manim_tex`; cần `latex`, `dvisvgm` và gói `preview`, vd Fedora: `sudo dnf install texlive-dvisvgm texlive-preview`). Không có LaTeX thì AI viết công thức bằng chữ unicode.
 
 ## Chạy
 
@@ -312,6 +312,8 @@ engine-manim/                # renderer ManimGL cho engine/ (chỉ phần dựng
   videogen_manim/
     builder.py               # build_video thay cho video_builder: Scene Manim chạy theo đồng hồ khung hình, chuyển cảnh
     mobjects.py              # lớp có hoạt ảnh, ảnh, clip video làm texture, phụ đề chữ vector (karaoke)
+    scripted.py              # cảnh Đạo diễn AI vẽ bằng code: kiểm tra, chạy thử, dựng clip từng cảnh
+    code_scene.py            # tiến trình con chạy code ManimGL của AI (không API key, có giới hạn thời gian)
 web/                         # Next.js: giao diện + API + CRM
   src/app/                   # trang (tổng quan, tạo video, hàng đợi, video, assets, khách hàng) và api/
   src/components/            # giao diện (video-style-fields: giọng đọc + phong cách, theme-toggle: sáng/tối)

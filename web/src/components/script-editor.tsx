@@ -6,7 +6,7 @@ import { api, useApi } from "@/lib/client";
 import type { AssetItem, JobDetail, JobInput, JobItem, Page, Script, ScriptStep } from "@/lib/types";
 import { DEFAULT_VOICE, LEGACY_STYLE, VIDEO_TYPES, languageOf, type VideoType, type VoiceSettings } from "@/lib/video-options";
 import { AssetPicker, AssetThumb, MusicPicker } from "./assets-library";
-import { Button, ErrorBox, Field, Loading, Modal, inputClass } from "./ui";
+import { Button, ErrorBox, Field, Loading, Modal, cx, inputClass } from "./ui";
 import { StyleFields, VoiceFields } from "./video-style-fields";
 
 type Defaults = Pick<JobInput, "aspect" | "contactId" | "sourceVideoId" | "musicId" | "musicVolume">;
@@ -187,6 +187,21 @@ function ScriptEditorForm({
                   value={step.image_queries.join(", ")}
                   onChange={(e) => setStep(i, { image_queries: e.target.value.split(",").map((q) => q.trim()).filter(Boolean) })}
                 />
+                {step.manim_code != null && (
+                  <details className="rounded-lg border border-zinc-200 px-3 py-2">
+                    <summary className="cursor-pointer text-sm text-zinc-600">
+                      Code ManimGL của cảnh ({step.manim_code.split("\n").length} dòng) — chỉ dùng khi dựng bằng ManimGL
+                    </summary>
+                    <textarea
+                      className={cx(inputClass, "mt-2 font-mono text-xs")}
+                      rows={Math.min(24, step.manim_code.split("\n").length + 1)}
+                      spellCheck={false}
+                      value={step.manim_code}
+                      onChange={(e) => setStep(i, { manim_code: e.target.value.trim() ? e.target.value : null })}
+                    />
+                    <p className="mt-1 text-xs text-zinc-500">Xóa hết code thì cảnh dùng ảnh như thường. Code lỗi lúc dựng cũng quay về ảnh.</p>
+                  </details>
+                )}
               </div>
             </div>
           </div>

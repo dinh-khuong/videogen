@@ -467,6 +467,15 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
             RENDERERS[s.renderer].hint
           )}
         </p>
+        {s.renderer === "manim" && !s.director && (
+          <p className="text-sm text-amber-700">Chỉ Đạo diễn AI viết code Manim cho cảnh; Kịch bản nhanh vẫn dựng từ ảnh/clip.</p>
+        )}
+        {s.renderer === "manim" && s.director && health.data?.manimgl && health.data.manim_tex === false && (
+          <p className="text-sm text-amber-700">
+            Máy chạy engine chưa có LaTeX cho công thức: AI sẽ viết công thức bằng chữ unicode. Muốn công thức đẹp, cài dvisvgm và gói
+            LaTeX preview (Fedora: <code>sudo dnf install texlive-dvisvgm texlive-preview</code>).
+          </p>
+        )}
       </Card>
 
       <Card className="space-y-3 p-5">
