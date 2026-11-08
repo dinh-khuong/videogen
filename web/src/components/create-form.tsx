@@ -18,6 +18,7 @@ import {
   MIN_VISUAL_INTERVAL,
   PRESETS,
   RENDERERS,
+  RESOLUTIONS,
   SEARCH_ENGINES,
   SOUND_EFFECT_MAX_SECONDS,
   TONES,
@@ -30,6 +31,7 @@ import {
   normalizeStyle,
   type Preset,
   type Renderer,
+  type Resolution,
   type SearchEngine,
   type VideoLength,
   type VideoStyle,
@@ -68,6 +70,8 @@ type Settings = {
   layoutIndex: number;
   /** cách dựng hình (cùng kịch bản, giọng đọc, âm thanh) */
   renderer: Renderer;
+  /** độ phân giải (chỉ có tác dụng khi dựng bằng ManimGL) */
+  resolution: Resolution;
   bgVideoId: string;
   imageStyle: JobInput["imageStyle"];
   webImages: boolean;
@@ -101,6 +105,7 @@ const DEFAULTS: Settings = {
   numSteps: "",
   layoutIndex: 0,
   renderer: "classic",
+  resolution: "full_hd",
   bgVideoId: "",
   imageStyle: "auto",
   webImages: true,
@@ -149,6 +154,7 @@ function sanitize(p: Partial<Settings>): Settings {
     numSteps: typeof p.numSteps === "string" && /^\d{0,2}$/.test(p.numSteps) ? p.numSteps : "",
     layoutIndex: pick(p.layoutIndex, (v) => typeof v === "number" && v >= 0 && v < LAYOUTS.length, 0),
     renderer: pick(p.renderer, (v) => typeof v === "string" && Object.hasOwn(RENDERERS, v), DEFAULTS.renderer),
+    resolution: pick(p.resolution, (v) => typeof v === "string" && Object.hasOwn(RESOLUTIONS, v), DEFAULTS.resolution),
     bgVideoId: typeof p.bgVideoId === "string" ? p.bgVideoId : "",
     imageStyle: pick(p.imageStyle, (v) => v === "auto" || v === "cover" || v === "frame", DEFAULTS.imageStyle),
     // Không dùng Assets mà cũng không tìm trên mạng thì video chỉ có nền chữ: "chỉ tìm trên mạng" luôn bật tìm
@@ -229,6 +235,7 @@ function settingsFromJob(input: VideoSettings): Partial<Settings> {
     layoutIndex,
     // job cũ chưa có tùy chọn này: engine cũ
     renderer: input.renderer ?? "classic",
+    resolution: input.resolution ?? "standard",
     bgVideoId: input.bgVideoId ?? "",
     imageStyle: input.imageStyle,
     webImages: input.webImages,
@@ -381,6 +388,8 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
       aspect: layout.aspect,
       layout: layout.layout,
       renderer: s.renderer,
+      // Full HD chỉ dành cho ManimGL (renderer cổ điển dựng bằng moviepy + Pillow, quá chậm ở 1080p)
+      resolution: s.renderer === "manim" ? s.resolution : "standard",
       bgVideoId: layout.layout === "split" ? s.bgVideoId : null,
       imageStyle: s.imageStyle,
       webImages: s.webImages,
@@ -467,6 +476,17 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
             RENDERERS[s.renderer].hint
           )}
         </p>
+        {s.renderer === "manim" && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium text-zinc-900">Độ phân giải</h3>
+            <Segmented<Resolution>
+              value={s.resolution}
+              onChange={(v) => set("resolution", v)}
+              options={(Object.keys(RESOLUTIONS) as Resolution[]).map((k) => ({ value: k, label: RESOLUTIONS[k].label }))}
+            />
+            <p className="text-sm text-zinc-500">{RESOLUTIONS[s.resolution].hint}</p>
+          </div>
+        )}
         {s.renderer === "manim" && !s.director && (
           <p className="text-sm text-amber-700">Chỉ Đạo diễn AI viết code Manim cho cảnh; Kịch bản nhanh vẫn dựng từ ảnh/clip.</p>
         )}

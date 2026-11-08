@@ -33,6 +33,10 @@ FRAME_ZOOM = 1.04  # zoom nhẹ khi ảnh là nội dung chính (giữ trọn �
 SILENT_SCENE = 3.0 # thời lượng scene không có giọng đọc
 
 ASPECTS = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080)}
+# Độ phân giải: standard = ASPECTS (720p, riêng 1:1 đã 1080); full_hd = cạnh ngắn 1080. Bố cục chữ/lớp đồ họa tính theo kích
+# thước khung nên tự co giãn theo
+FULL_HD_ASPECTS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1080, 1080)}
+RESOLUTIONS = ("standard", "full_hd")
 SPLIT_RATIO = 0.5  # tỉ lệ chiều cao phần nội dung (nửa trên) khi có video nền
 CLIP_MAX_SIDE = 1280  # clip lớn hơn được thu nhỏ trước khi dựng (giải mã 4K mỗi khung hình rất chậm)
 
@@ -417,9 +421,14 @@ def _build_scene(
     return SceneRender(frame, duration, sources)
 
 
-def split_sizes() -> tuple[tuple[int, int], tuple[int, int]]:
+def aspect_size(aspect: str, resolution: str = "standard") -> tuple[int, int]:
+    """Kích thước khung hình (rộng, cao) pixel của tỉ lệ `aspect` ở độ phân giải `resolution` (xem RESOLUTIONS)."""
+    return (FULL_HD_ASPECTS if resolution == "full_hd" else ASPECTS)[aspect]
+
+
+def split_sizes(resolution: str = "standard") -> tuple[tuple[int, int], tuple[int, int]]:
     """Kích thước (nửa trên nội dung, nửa dưới video nền) cho bố cục chia đôi 9:16."""
-    w, h = ASPECTS["9:16"]
+    w, h = aspect_size("9:16", resolution)
     top_h = round(h * SPLIT_RATIO / 2) * 2
     return (w, top_h), (w, h - top_h)
 
@@ -528,15 +537,16 @@ def build_video(
     logger="bar",
     thumbnail_path: Path | None = None,
     style: Style | None = None,
+    resolution: str = "standard",
 ) -> float:
     """Render video ra out_path, trả về thời lượng (giây). `logger`: "bar", None hoặc proglog logger."""
     style = style or Style()
     fonts = fonts or resolve_fonts()
     if bg_video:
-        size, bg_size = split_sizes()
-        frame_size = ASPECTS["9:16"]
+        size, bg_size = split_sizes(resolution)
+        frame_size = aspect_size("9:16", resolution)
     else:
-        size = frame_size = ASPECTS[aspect]
+        size = frame_size = aspect_size(aspect, resolution)
     cache_dir = (work_dir or out_path.parent) / "clips"
     timeline = plan_timeline(scenes, style)
     renders = [_build_scene(s, i, size, style, fonts, cache_dir, timeline) for i, s in enumerate(scenes)]

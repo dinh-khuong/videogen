@@ -5,6 +5,7 @@ Spec (mọi trường trừ work_dir đều tùy chọn; cần topic hoặc scri
   "work_dir": "/abs/thư/mục/job",          # nơi lưu kịch bản, ảnh, audio, video, result.json
   "renderer": "classic",                    # classic (moviepy + Pillow) | manim (ManimGL, engine-manim/): cùng kịch bản,
                                             #   giọng đọc và âm thanh, khác cách dựng hình
+  "resolution": "standard",                 # standard (720p; 1:1 là 1080) | full_hd (cạnh ngắn 1080, dựng lâu hơn ~2-2,5 lần)
   "topic": "cách pha cà phê phin",
   "script": {...},                          # kịch bản có sẵn (bỏ qua LLM), cùng cấu trúc script.json
   "num_steps": 5, "language": "tiếng Việt", "voice": null, "rate": null,
@@ -67,7 +68,7 @@ from .llm import LibraryAsset
 from .pipeline import IMAGE_STYLES, LIBRARY_MODES, RENDERERS, WEB_MEDIA, Options, run
 from .style import VIDEO_TYPES, Style
 from .tts import PITCH_RE, RATE_RE, VOICE_EFFECTS
-from .video_builder import ASPECTS
+from .video_builder import ASPECTS, RESOLUTIONS
 from .writing import WRITING_STYLES
 
 
@@ -113,6 +114,9 @@ def _options(spec: dict, reporter: JsonReporter) -> Options:
     aspect = spec.get("aspect") or "16:9"
     if aspect not in ASPECTS:
         raise ValueError(f"aspect không hợp lệ: {aspect}")
+    resolution = spec.get("resolution") or "standard"
+    if resolution not in RESOLUTIONS:
+        raise ValueError(f"resolution không hợp lệ: {resolution}")
     image_style = spec.get("image_style") or "auto"
     if image_style not in IMAGE_STYLES:
         raise ValueError(f"image_style không hợp lệ: {image_style}")
@@ -169,6 +173,7 @@ def _options(spec: dict, reporter: JsonReporter) -> Options:
 
     return Options(
         aspect=aspect,
+        resolution=resolution,
         num_steps=int(spec["num_steps"]) if spec.get("num_steps") else None,
         language=spec.get("language") or "tiếng Việt",
         voice=spec.get("voice") or None,

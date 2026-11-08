@@ -403,10 +403,10 @@ class Director:
         self.manim = None
         if opts.renderer == "manim":
             from .pipeline import manim_module
-            from .video_builder import ASPECTS, split_sizes
+            from .video_builder import aspect_size, split_sizes
 
             self.manim = manim_module().scripted
-            self.frame = split_sizes()[0] if opts.bg_video else ASPECTS[opts.aspect]
+            self.frame = split_sizes(opts.resolution)[0] if opts.bg_video else aspect_size(opts.aspect, opts.resolution)
             self.safe = self.manim.safe_area(self.frame, opts.style.subtitles_for(self.frame) != "none")
             self.tex = self.manim.tex_available()
             self.numba = self.manim.numba_available()

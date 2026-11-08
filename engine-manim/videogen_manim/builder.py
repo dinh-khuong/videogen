@@ -21,7 +21,7 @@ from videogen.probe import ffmpeg_exe, video_info
 from videogen.style import Style
 from videogen.subtitles import build_cues
 from videogen.video_builder import (
-    ASPECTS, AUDIO_RATE, FADE_IN, FADE_OUT, FRAME_ZOOM, ClipOverlay, Scene, Segment, Timeline, _camera_fn, audio_track,
+    AUDIO_RATE, FADE_IN, FADE_OUT, FRAME_ZOOM, ClipOverlay, Scene, Segment, Timeline, _camera_fn, aspect_size, audio_track,
     plan_timeline, split_sizes,
 )
 
@@ -403,15 +403,16 @@ def build_video(
     logger="bar",
     thumbnail_path: Path | None = None,
     style: Style | None = None,
+    resolution: str = "standard",
 ) -> float:
     """Như videogen.video_builder.build_video (cùng tham số, cùng track âm thanh) nhưng dựng hình bằng ManimGL."""
     style = style or Style()
     fonts = fonts or resolve_fonts()
     if bg_video:
-        size, _ = split_sizes()
-        frame_size = ASPECTS["9:16"]
+        size, _ = split_sizes(resolution)
+        frame_size = aspect_size("9:16", resolution)
     else:
-        size = frame_size = ASPECTS[aspect]
+        size = frame_size = aspect_size(aspect, resolution)
     work = work_dir or out_path.parent
     timeline = plan_timeline(scenes, style)
     # Cảnh Đạo diễn AI vẽ bằng code: clip dựng sẵn, đúng thời lượng giọng đọc, thay cho ảnh của cảnh

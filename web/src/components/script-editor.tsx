@@ -105,6 +105,7 @@ function ScriptEditorForm({
           style,
           // Dựng lại bằng đúng engine của video gốc
           renderer: source?.renderer ?? "classic",
+          resolution: source?.resolution ?? "standard",
           contactId: defaults.contactId ?? null,
           sourceVideoId: defaults.sourceVideoId ?? null,
           musicId: music.musicId || null,

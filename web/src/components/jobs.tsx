@@ -134,7 +134,7 @@ function describeInput(job: JobDetail): string[] {
       : i.director
         ? `Đạo diễn AI${i.feedback ? " · sửa theo góp ý" : ""} · số cảnh: ${i.numSteps ? `khoảng ${i.numSteps}` : "AI quyết định"}`
         : `Số bước: ${i.numSteps ?? "AI tự chọn (5-8)"}`,
-    `Khung hình: ${i.layout === "split" ? "9:16 chia đôi với video nền" : i.aspect}${i.renderer === "manim" ? ` · dựng bằng ${RENDERERS.manim.label}` : ""}`,
+    `Khung hình: ${i.layout === "split" ? "9:16 chia đôi với video nền" : i.aspect}${i.renderer === "manim" ? ` · dựng bằng ${RENDERERS.manim.label}` : ""}${i.resolution === "full_hd" ? " · Full HD 1080p" : ""}`,
     `Hiển thị ảnh: ${{ auto: "tự động", cover: "phủ kín khung", frame: "trọn vẹn (nội dung chính)" }[i.imageStyle]}`,
     ...(i.director && i.soundEffects ? ["Âm thanh: AI chèn từ thư viện Assets"] : []),
     `Assets: ${{ off: "không dùng", auto: `AI tự chọn${libraryTagsLabel(i)}`, selected: `${(i.assetIds ?? i.imageIds)?.length ?? 0} asset đã chọn` }[i.libraryMode]}`,

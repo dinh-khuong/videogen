@@ -27,7 +27,7 @@ from .llm import LibraryAsset, Script, Step, acted, generate_script, parse_scrip
 from .probe import VIDEO_EXTS
 from .style import Style, language_for, step_label, tagline
 from .tts import TtsJob, load_words, provider_of, synthesize_many
-from .video_builder import ASPECTS, ClipOverlay, Scene, Segment, build_video, split_sizes
+from .video_builder import ClipOverlay, Scene, Segment, aspect_size, build_video, split_sizes
 
 OUTPUT_ROOT = Path("output")
 IMAGE_STYLES = ("auto", "cover", "frame")
@@ -40,6 +40,7 @@ LIBRARY_MODES = ("off", "auto", "selected")
 @dataclass
 class Options:
     aspect: str = "16:9"
+    resolution: str = "standard"  # xem video_builder.RESOLUTIONS: standard (720p) | full_hd (cạnh ngắn 1080)
     num_steps: int | None = None
     language: str = "tiếng Việt"
     voice: str | None = None
@@ -651,10 +652,10 @@ def run(
     bg_video = pick_background(opts.bg_video) if opts.bg_video else None
     if bg_video:
         # Nửa trên gần vuông -> tìm ảnh vuông cho vừa khung
-        size, orientation, layout = split_sizes()[0], "square", "9:16 chia đôi"
-        frame_size = ASPECTS["9:16"]
+        size, orientation, layout = split_sizes(opts.resolution)[0], "square", "9:16 chia đôi"
+        frame_size = aspect_size("9:16", opts.resolution)
     else:
-        size, orientation, layout = ASPECTS[opts.aspect], ORIENTATIONS[opts.aspect], opts.aspect
+        size, orientation, layout = aspect_size(opts.aspect, opts.resolution), ORIENTATIONS[opts.aspect], opts.aspect
         frame_size = size
 
     director_dir = None
@@ -923,6 +924,7 @@ def run(
         scenes,
         final_out,
         aspect=opts.aspect,
+        resolution=opts.resolution,
         music_path=opts.music,
         music_volume=opts.music_volume,
         fonts=fonts,

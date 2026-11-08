@@ -139,7 +139,9 @@ def run_code(code: str, size: tuple[int, int], duration: float, lines: list[tupl
             "out": str(out) if out else None, "result": str(result_path), "ffmpeg": ffmpeg, "background": BACKGROUND,
             "safe_bottom": safe[0], "safe_top": safe[1],
         }, ensure_ascii=False), encoding="utf-8")
-        limit = timeout or (CHECK_TIMEOUT if out is None else max(240.0, duration * 25))
+        # Cảnh vẽ từng điểm ảnh (PixelImage) tốn thời gian theo số điểm ảnh: khung lớn hơn 720p được cộng thêm thời gian
+        heavy = max(1.0, size[0] * size[1] / (1280 * 720))
+        limit = timeout or (CHECK_TIMEOUT if out is None else max(240.0, duration * 25)) * heavy
         try:
             proc = subprocess.run([sys.executable, str(SCRIPT), str(job_path)], cwd=tmp, env=_env(),
                                   capture_output=True, text=True, timeout=limit)

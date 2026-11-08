@@ -87,7 +87,7 @@ def cmd_make(argv: list[str]) -> int:
     from .pipeline import IMAGE_STYLES, RENDERERS, Options, run
     from .style import COLOR_FILTERS, PACINGS, SUBTITLE_STYLES, TRANSITIONS, VIDEO_TYPES, Style
     from .tts import VOICE_EFFECTS
-    from .video_builder import ASPECTS
+    from .video_builder import ASPECTS, RESOLUTIONS
     from .writing import WRITING_STYLES
 
     parser = argparse.ArgumentParser(prog="videogen", description="Tạo video hướng dẫn (how-to) từ một chủ đề.")
@@ -98,6 +98,8 @@ def cmd_make(argv: list[str]) -> int:
     parser.add_argument("--steps", type=int, help="Số bước mong muốn (mặc định 5-8)")
     parser.add_argument("--aspect", choices=list(ASPECTS), default="16:9",
                         help="Tỉ lệ khung hình: 16:9 (YouTube), 9:16 (TikTok/Shorts), 1:1")
+    parser.add_argument("--resolution", choices=RESOLUTIONS, default="standard",
+                        help="Độ phân giải: standard (720p, riêng 1:1 là 1080) | full_hd (cạnh ngắn 1080; dựng lâu hơn)")
     parser.add_argument("--renderer", choices=RENDERERS, default="classic",
                         help="Cách dựng hình: classic (moviepy + Pillow) | manim (ManimGL, cần engine-manim/requirements.txt)")
     parser.add_argument("--language", default="tiếng Việt", help="Ngôn ngữ lời bình (mặc định: tiếng Việt)")
@@ -181,6 +183,7 @@ def cmd_make(argv: list[str]) -> int:
     library = _library_from_dir(args.library_dir, args.analyze_library) if args.library_dir else []
     opts = Options(
         aspect=args.aspect,
+        resolution=args.resolution,
         renderer=args.renderer,
         num_steps=args.steps,
         language=args.language,

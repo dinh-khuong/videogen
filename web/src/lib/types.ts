@@ -1,5 +1,5 @@
 import type { TokenProvider } from "./token-providers";
-import type { Renderer, SearchEngine, VideoLength, VideoStyle, VideoType, VoiceCast, VoiceEffect, WritingStyle } from "./video-options";
+import type { Renderer, Resolution, SearchEngine, VideoLength, VideoStyle, VideoType, VoiceCast, VoiceEffect, WritingStyle } from "./video-options";
 
 // Kiểu dữ liệu dùng chung giữa API (server) và giao diện (client).
 
@@ -206,6 +206,8 @@ export type JobInput = {
   style?: VideoStyle;
   /** cách dựng hình: classic (moviepy + Pillow) hoặc manim (ManimGL, renderer trong engine-manim/); job cũ: classic */
   renderer?: Renderer;
+  /** độ phân giải: standard (720p) hoặc full_hd (cạnh ngắn 1080); job cũ: standard */
+  resolution?: Resolution;
   aspect: "16:9" | "9:16" | "1:1";
   layout: "normal" | "split";
   /** id asset video làm nền (bố cục chia đôi) */

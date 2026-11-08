@@ -226,6 +226,7 @@ export function validateInput(raw: Partial<JobInput>): JobInput {
     style,
     // Job cũ / API không gửi: dựng như trước
     renderer: raw.renderer === "manim" ? "manim" : "classic",
+    resolution: raw.resolution === "full_hd" ? "full_hd" : "standard",
     aspect: aspect as JobInput["aspect"],
     layout,
     bgVideoId,
@@ -359,6 +360,7 @@ export function buildSpec(row: JobRow): Record<string, unknown> {
       : null,
     voice_steady: input.voiceSteady === true,
     renderer: input.renderer ?? "classic",
+    resolution: input.resolution ?? "standard",
     rate: input.rate ?? null,
     pitch: input.pitch ?? null,
     voice_effect: input.voiceEffect ?? "none",

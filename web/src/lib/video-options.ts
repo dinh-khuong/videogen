@@ -316,6 +316,16 @@ export const RENDERERS = {
 } as const;
 export type Renderer = keyof typeof RENDERERS;
 
+/** Độ phân giải video (spec "resolution", khớp engine video_builder.RESOLUTIONS). Form chỉ cho chọn khi dựng bằng ManimGL. */
+export const RESOLUTIONS = {
+  standard: { label: "720p (chuẩn)", hint: "Cạnh ngắn 720 pixel (1:1 là 1080). Dựng nhanh, file nhỏ." },
+  full_hd: {
+    label: "Full HD (1080p)",
+    hint: "Cạnh ngắn 1080 pixel: chữ, ảnh và hình AI tính từng điểm ảnh sắc nét hơn. Dựng lâu hơn khoảng 2-2,5 lần, file lớn hơn.",
+  },
+} as const;
+export type Resolution = keyof typeof RESOLUTIONS;
+
 /** Công cụ tìm ảnh trên mạng (khớp engine/videogen/image_search.py PROVIDERS). */
 export const SEARCH_ENGINES = {
   auto: { label: "Tự động", hint: "theo thứ tự IMAGE_PROVIDERS trong engine/.env", env: "" },
