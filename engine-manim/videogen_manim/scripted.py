@@ -3,7 +3,7 @@
 Code của AI là thân hàm construct(self). Nó chạy trong tiến trình con (code_scene.py): không có biến môi trường của
 engine (API key), có giới hạn thời gian, chỉ import được manimlib/numpy/math...; validate() chặn trước các cú pháp nguy
 hiểm (import khác, open/exec/eval, thuộc tính bắt đầu bằng "_"). Đây là lớp bảo vệ cho code do LLM viết, không phải
-sandbox tuyệt đối.
+sandbox tuyệt đối. numba (njit/prange) được import để tính ảnh từng điểm ảnh đủ nhanh, hiện bằng PixelImage.
 
 - run_code(..., out=None): chạy thử (không vẽ) để Đạo diễn AI biết code lỗi gì, hoạt ảnh dài bao lâu.
 - render_code_scenes(): lúc dựng, mỗi cảnh có code thành một clip đúng thời lượng giọng đọc; builder dùng clip đó làm
@@ -11,6 +11,7 @@ sandbox tuyệt đối.
 """
 import ast
 import hashlib
+import importlib.util
 import json
 import os
 import shutil
@@ -29,7 +30,7 @@ CHECK_TIMEOUT = 120  # lần đầu dùng Tex, LaTeX biên dịch chậm
 VERSION = 1  # tăng khi đổi cách dựng clip: clip cũ trong cache không dùng lại
 BACKGROUND = "#0E1116"
 ALLOWED_IMPORTS = {"manimlib", "numpy", "math", "random", "itertools", "functools", "colorsys", "fractions", "decimal",
-                   "cmath", "statistics"}
+                   "cmath", "statistics", "numba"}
 BANNED_NAMES = {"open", "exec", "eval", "compile", "input", "breakpoint", "globals", "locals", "vars", "getattr",
                 "setattr", "delattr", "exit", "quit", "help", "memoryview", "__import__", "__builtins__", "os", "sys",
                 "subprocess", "shutil", "socket", "importlib", "Path"}
@@ -49,6 +50,12 @@ TEXT_ATTRS = {"add_axis_labels", "add_braces_and_labels", "add_coordinate_labels
 PASS_ENV = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "LC_CTYPE", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
             "XDG_CACHE_HOME", "XDG_DATA_DIRS", "FONTCONFIG_PATH", "FONTCONFIG_FILE", "PYTHONUSERBASE", "TEXMFHOME",
             "TEXMFVAR", "TEXINPUTS", "TMPDIR", "SYSTEMROOT", "LIBGL_ALWAYS_SOFTWARE", "MESA_GL_VERSION_OVERRIDE")
+
+
+@lru_cache(maxsize=1)
+def numba_available() -> bool:
+    """Code của AI import numba được không (chỉ xem đã cài, không nạp numba vào tiến trình này)."""
+    return importlib.util.find_spec("numba") is not None
 
 
 @lru_cache(maxsize=1)
@@ -84,12 +91,15 @@ def validate(code: str, no_text: bool = False) -> list[str]:
     for node in ast.walk(tree):
         line = getattr(node, "lineno", "?")
         if isinstance(node, ast.Import):
-            bad = [a.name for a in node.names if a.name.split(".")[0] not in ALLOWED_IMPORTS]
+            bad = [a.name for a in node.names if a.name.split(".")[0] not in ALLOWED_IMPORTS
+                   or (a.name.startswith("numba.") and a.name != "numba")]
             if bad:
                 errors.append(f"dòng {line}: không được import {', '.join(bad)}")
         elif isinstance(node, ast.ImportFrom):
-            if node.level or (node.module or "").split(".")[0] not in ALLOWED_IMPORTS:
-                errors.append(f"dòng {line}: không được import từ '{node.module}' (mọi tên của manimlib đã có sẵn)")
+            if node.level or (node.module or "").split(".")[0] not in ALLOWED_IMPORTS or (
+                    (node.module or "").startswith("numba.")):
+                errors.append(f"dòng {line}: không được import từ '{node.module}' (mọi tên của manimlib đã có sẵn; "
+                              f"numba chỉ import thẳng: from numba import njit, prange)")
         elif isinstance(node, ast.Name) and node.id in BANNED_NAMES:
             errors.append(f"dòng {line}: không được dùng '{node.id}'")
         elif isinstance(node, ast.Attribute) and (node.attr.startswith("_") or node.attr in BANNED_ATTRS):

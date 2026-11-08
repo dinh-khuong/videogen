@@ -166,6 +166,7 @@ về hình/meme ở trên:
   (giây) cũng có sẵn. Mỗi self.play nên 0.5-2 giây (run_time=...). Tổng hoạt ảnh không vượt thời lượng cảnh (phần thừa bị
   cắt); hết code thì hình đứng yên tới hết cảnh, nên rải hoạt ảnh theo từng câu.
 - {tex_rule}
+- {pixel_rule}
 - Chữ trong hình ngắn (nhãn, công thức, con số), không chép lời thoại — đã có phụ đề. Text(..., font_size=36-56).
 - Code gọn (≤ 60 dòng). Hệ thống CHẠY THỬ code ngay khi add_scene/update_scene: nếu lỗi, code KHÔNG được lưu và bạn nhận
   thông báo lỗi kèm số dòng — sửa và gửi lại bằng update_scene (manim_code).
@@ -184,6 +185,40 @@ self.play(FadeIn(dot), Write(label))
 TEX_RULE = "Công thức: Tex(r\"\\frac{a}{b} = c^2\") (LaTeX, chế độ toán), TexText cho chữ có công thức xen giữa."
 NO_TEX_RULE = ("Máy dựng chưa có LaTeX: KHÔNG dùng Tex/TexText. Viết công thức bằng Text với ký hiệu unicode "
                "(x², xⁿ, √, π, ∫, Σ, Δ, ≤, ≥, ≠, →, ∞, ½, ·, ×, ÷), phân số thì xếp tử/mẫu bằng VGroup + Line.")
+PIXEL_RULE = """ẢNH TÍNH TỪNG ĐIỂM ẢNH (fractal Mandelbrot/Julia, mô phỏng, bản đồ nhiệt, nhiễu, trường vector, khuếch tán...): TUYỆT ĐỐI
+  KHÔNG dựng bằng lưới Square/Dot/Rectangle (hạt vuông to, vỡ ảnh, rất chậm). Tính mảng numpy (RES[1], RES[0], 3) — đúng độ phân
+  giải video (RES = (rộng, cao) pixel) — rồi hiện bằng PixelImage(arr) (phủ kín khung). Mảng uint8 0..255 hoặc số thực 0..1. Đổi
+  mỗi khung bằng img.add_updater(lambda m: m.set_pixels(arr_mới)); KHÔNG tạo PixelImage mới mỗi khung. Tính bằng numba:
+  `from numba import njit, prange` (chỉ có njit, prange, vectorize và kiểu dữ liệu); hàm @njit(parallel=True) chỉ dùng số và mảng
+  numpy (không đối tượng Manim). Khử răng cưa bằng supersampling (tính 2x2 mẫu mỗi điểm ảnh, tô màu rồi mới lấy trung bình).
+  Tham số zoom/thời gian lấy từ ValueTracker; mỗi khung nên tính dưới ~0.1 giây (RES có thể tới 1920 pixel: tính nặng thì
+  tính mảng nhỏ hơn, vd (RES[1] // 2, RES[0] // 2) — PixelImage tự phóng kín khung). Ví dụ (Mandelbrot zoom):
+@njit(parallel=True)
+def mandel(cx, cy, px, w, h, it):
+    out = np.zeros((h, w))
+    for j in prange(h):
+        for i in range(w):
+            x = cx + (i - w / 2) * px
+            y = cy - (j - h / 2) * px
+            zr = zi = 0.0
+            n = 0
+            while n < it and zr * zr + zi * zi < 4.0:
+                zr, zi = zr * zr - zi * zi + x, 2 * zr * zi + y
+                n += 1
+            out[j, i] = n
+    return out
+t = ValueTracker(0)
+def frame():
+    v = mandel(-0.7436, 0.1318, 3.5 / 10 ** t.get_value() / RES[0], RES[0], RES[1], 300) / 300
+    return np.stack([v, v ** 0.5, 1 - v], axis=2)
+img = PixelImage(frame())
+img.add_updater(lambda m: m.set_pixels(frame()))
+self.add(img)
+self.play(t.animate.set_value(3), run_time=6)"""
+NO_NUMBA_RULE = ("ẢNH TÍNH TỪNG ĐIỂM ẢNH (fractal, mô phỏng, bản đồ nhiệt...): KHÔNG dựng bằng lưới Square/Dot (hạt vuông to, vỡ ảnh). "
+                 "Tính mảng numpy (h, w, 3) bằng phép tính vector hóa (không vòng for từng điểm ảnh; máy dựng chưa cài numba) rồi hiện "
+                 "bằng PixelImage(arr, width=FRAME_W) — mảng nhỏ hơn RES (vd RES chia 2) vẫn được phóng kín khung; đổi mỗi khung "
+                 "bằng img.add_updater(lambda m: m.set_pixels(arr_mới)), KHÔNG tạo PixelImage mới mỗi khung.")
 MANIM_PROP = {"type": "string", "description": "Code ManimGL vẽ hình của cảnh (thân hàm construct(self), xem luật HÌNH VẼ BẰNG "
                                               "CODE). Chuỗi rỗng để bỏ."}
 
@@ -374,6 +409,7 @@ class Director:
             self.frame = split_sizes()[0] if opts.bg_video else ASPECTS[opts.aspect]
             self.safe = self.manim.safe_area(self.frame, opts.style.subtitles_for(self.frame) != "none")
             self.tex = self.manim.tex_available()
+            self.numba = self.manim.numba_available()
         if opts.base_script:
             self._load_base(opts.base_script)
 
@@ -1230,7 +1266,8 @@ class Director:
             fw, fh = self.manim.frame_units(self.frame)
             system += "\n\n" + (MANIM_RULE.replace("{w}", f"{fw / 2:.2f}").replace("{h}", f"{fh / 2:.2f}")
                                 .replace("{safe_bottom}", f"{self.safe[0]:g}").replace("{safe_top}", f"{self.safe[1]:g}")
-                                .replace("{tex_rule}", TEX_RULE if self.tex else NO_TEX_RULE)).strip()
+                                .replace("{tex_rule}", TEX_RULE if self.tex else NO_TEX_RULE)
+                                .replace("{pixel_rule}", PIXEL_RULE if self.numba else NO_NUMBA_RULE)).strip()
         tools = self._tools()
         messages: list[dict] = [
             {"role": "system", "content": system.replace("{language}", self.opts.language)},

@@ -9,8 +9,12 @@ thời lượng hoạt ảnh. Kết quả ghi ra "result": {"ok", "error", "seco
 Chạy như script (không import gói videogen_manim) để tiến trình con chỉ nạp manimlib. Code của AI chỉ thấy các tên của
 manimlib, numpy, math, random và vài hằng số của cảnh; builtins bị cắt bớt (không open/exec/eval, import chỉ trong danh
 sách cho phép). Kiểm tra cú pháp và các luật này trước khi chạy nằm ở scripted.validate.
+
+Ảnh tính từng điểm ảnh (fractal, mô phỏng, bản đồ nhiệt...): PixelImage hiện mảng numpy đúng độ phân giải video (RES), mỗi
+khung đổi bằng set_pixels; numba (njit/prange) dùng được để tính mảng đó đủ nhanh.
 """
 import builtins
+import itertools
 import json
 import math
 import random
@@ -27,7 +31,9 @@ import _manim  # noqa: F401  (nạp manimlib trước khi import các lớp củ
 import manimlib
 from framepipe import FrameSink
 from manimlib.camera import camera as camera_module
+from manimlib.camera import camera_frame as camera_frame_module
 from manimlib.config import manim_config
+from manimlib.mobject.types.image_mobject import ImageMobject
 from manimlib.scene.scene import EndScene, Scene
 
 # Mẫu LaTeX gọn (amsmath, amssymb, xcolor) thay cho mẫu mặc định cần cả chục gói ít máy có
@@ -37,7 +43,10 @@ SHORT_SIDE = 8.0  # cạnh ngắn của khung = 8 đơn vị Manim (như FRAME_H
 FILENAME = "<scene>"
 # Module code của AI được import (ngoài các tên có sẵn)
 ALLOWED_IMPORTS = {"manimlib", "numpy", "math", "random", "itertools", "functools", "colorsys", "fractions", "decimal",
-                   "cmath", "statistics"}
+                   "cmath", "statistics", "numba"}
+# numba chỉ lộ ra các tên này (không numba.core, numba.cuda...): bộ biên dịch hàm số, kiểu dữ liệu
+NUMBA_NAMES = ("njit", "jit", "prange", "vectorize", "float32", "float64", "int32", "int64", "uint8", "boolean",
+               "complex64", "complex128")
 BLOCKED_BUILTINS = {"open", "exec", "eval", "compile", "input", "breakpoint", "globals", "locals", "vars", "getattr",
                     "setattr", "delattr", "exit", "quit", "help", "memoryview", "__loader__", "__spec__"}
 # Tên manimlib xuất ra nhưng không phải để vẽ (file, cửa sổ, IPython, cache trên đĩa)
@@ -53,10 +62,102 @@ class Line(NamedTuple):
     text: str
 
 
+def _numba_module() -> ModuleType:
+    """numba thu gọn cho code của AI. Code chạy từ chuỗi (không có file) nên numba không cache được: bỏ cache=True AI hay
+    thêm theo thói quen thay vì để nó báo lỗi."""
+    import numba
+
+    def no_cache(compiler):
+        def wrapper(*args, **kwargs):
+            kwargs.pop("cache", None)
+            return compiler(*args, **kwargs)
+        return wrapper
+
+    module = ModuleType("numba")
+    for name in NUMBA_NAMES:
+        value = getattr(numba, name)
+        setattr(module, name, no_cache(value) if name in ("njit", "jit", "vectorize") else value)
+    return module
+
+
+_numba = None
+
+
 def _import(name, globals=None, locals=None, fromlist=(), level=0):
-    if level or name.split(".")[0] not in ALLOWED_IMPORTS:
-        raise ImportError(f"không được import '{name}' (chỉ: {', '.join(sorted(ALLOWED_IMPORTS))})")
+    global _numba
+    if name == "numba" and not level:
+        try:
+            _numba = _numba or _numba_module()
+        except ImportError:
+            raise ImportError("máy dựng chưa cài numba: tính bằng numpy") from None
+        return _numba
+    if name.startswith("numba.") and not level:
+        # Module con numba tự import lúc biên dịch (qua builtins của cảnh, ngay trong lời gọi hàm @njit của AI). Câu import
+        # numba.x trong code của AI đã bị scripted.validate chặn từ trước
+        return builtins.__import__(name, globals, locals, fromlist, level)
+    if level or name.split(".")[0] not in ALLOWED_IMPORTS - {"numba"}:
+        raise ImportError(f"không được import '{name}' (chỉ: {', '.join(sorted(ALLOWED_IMPORTS))}; numba chỉ có njit, "
+                          f"prange, vectorize, kiểu dữ liệu)")
     return builtins.__import__(name, globals, locals, fromlist, level)
+
+
+def pixel_array(pixels) -> np.ndarray:
+    """Mảng điểm ảnh bất kỳ -> RGBA uint8 (h, w, 4). Số thực coi là 0..1, số nguyên coi là 0..255, (h, w) là ảnh xám."""
+    a = np.asarray(pixels)
+    if a.dtype.kind == "f":
+        a = np.nan_to_num(a) * 255.0 + 0.5
+    if a.dtype != np.uint8:
+        a = np.clip(a, 0, 255).astype(np.uint8)
+    if a.ndim == 2:
+        a = a[..., None].repeat(3, axis=2)
+    if a.ndim != 3 or a.shape[2] not in (3, 4) or min(a.shape[:2]) < 1 or max(a.shape[:2]) > 4096:
+        raise ValueError(f"pixels phải là mảng (h, w), (h, w, 3) hoặc (h, w, 4) cạnh tối đa 4096, đang là {a.shape}")
+    if a.shape[2] == 3:
+        a = np.concatenate([a, np.full(a.shape[:2] + (1,), 255, np.uint8)], axis=2)
+    return np.ascontiguousarray(a)
+
+
+_pixel_ids = itertools.count()
+
+
+class PixelImage(ImageMobject):
+    """Ảnh vẽ từ mảng numpy (h, w), (h, w, 3) hay (h, w, 4), dòng đầu là hàng trên cùng. Mảng đúng RES (độ phân giải của
+    video) và phủ kín khung thì mỗi điểm ảnh của mảng là một điểm ảnh của video: không vỡ hạt như lưới Square.
+
+    PixelImage(pixels) phủ chiều rộng khung (giữ tỉ lệ); width=/height= đặt kích thước (đơn vị Manim). set_pixels(pixels)
+    thay nội dung (cùng kích thước mảng): dùng trong add_updater để đổi mỗi khung, đừng tạo PixelImage mới mỗi khung.
+    """
+    frame_width = 8.0  # đặt lại theo khung của cảnh trong namespace()
+
+    def __init__(self, pixels, width: float | None = None, height: float | None = None, **kwargs) -> None:
+        from PIL import Image
+
+        rgba = pixel_array(pixels)
+        self.pixel_shape, self.pending = rgba.shape, None
+        path = Path.cwd() / f"pixels_{next(_pixel_ids)}.png"  # manimlib nạp texture từ file; tên riêng mỗi ảnh
+        Image.fromarray(rgba).save(path)
+        super().__init__(str(path), **kwargs)
+        if width is not None:
+            self.set_width(width)
+        elif height is not None:
+            self.set_height(height)
+        else:
+            self.set_width(self.frame_width)
+
+    def set_pixels(self, pixels) -> "PixelImage":
+        rgba = pixel_array(pixels)
+        if rgba.shape != self.pixel_shape:
+            raise ValueError(f"set_pixels: mảng {rgba.shape} khác mảng ban đầu {self.pixel_shape}")
+        self.pending = rgba
+        self.note_changed_data()  # không thì manimlib dùng lại lớp vẽ đã dựng và không ghi pixel mới vào texture
+        return self
+
+    def get_shader_wrapper(self, ctx):
+        wrapper = super().get_shader_wrapper(ctx)
+        if self.pending is not None and wrapper.textures:
+            wrapper.textures[0].write(self.pending)
+            self.pending = None
+        return wrapper
 
 
 def namespace(job: dict) -> dict:
@@ -70,10 +171,11 @@ def namespace(job: dict) -> dict:
     lines = [Line(float(l["start"]), float(l["end"]), str(l.get("text") or "")) for l in job.get("lines") or []]
     safe = {k: v for k, v in vars(builtins).items() if k not in BLOCKED_BUILTINS}
     safe["__import__"] = _import
+    PixelImage.frame_width = w * unit
     ns.update(
-        np=np, math=math, random=random, Line=Line, LINES=lines, DURATION=float(job["duration"]),
+        np=np, math=math, random=random, LINES=lines, DURATION=float(job["duration"]),
         FRAME_W=w * unit, FRAME_H=h * unit, SAFE_TOP=job.get("safe_top", 0.0), SAFE_BOTTOM=job.get("safe_bottom", 0.0),
-        __builtins__=safe, __name__="scene",
+        RES=(w, h), FPS=int(job.get("fps") or 30), PixelImage=PixelImage, __builtins__=safe, __name__="scene",
     )
     random.seed(0)
     np.random.seed(0)
@@ -100,8 +202,11 @@ class CodeScene(Scene):
         self.body_seconds: float | None = None  # thời lượng hoạt ảnh code của AI (chưa tính phần giữ hình tới hết cảnh)
         self.sink: FrameSink | None = None
         self.check = not job.get("out")
-        # Shader của manimgl chuẩn hóa tọa độ theo FRAME_WIDTH: đặt theo khung của video này (như builder.VideoScene)
-        camera_module.FRAME_WIDTH = shape[0]
+        # Shader của manimgl chuẩn hóa tọa độ theo kích thước khung 16:9 mặc định (FRAME_WIDTH/HEIGHT của camera, FRAME_SHAPE
+        # của camera_frame, tính một lần lúc import): đặt theo khung của video này, không thì video dọc bị thu nhỏ và lệch tỉ
+        # lệ (hình tròn thành bầu dục). builder.VideoScene chỉ cần đặt chiều rộng vì khung của nó luôn cao 8 đơn vị
+        camera_module.FRAME_WIDTH, camera_module.FRAME_HEIGHT = shape
+        camera_frame_module.FRAME_SHAPE = shape
         super().__init__(
             camera_config=dict(resolution=(w, h), fps=self.fps, background_color=job.get("background") or "#0E1116",
                                frame_config=dict(frame_shape=shape)),
@@ -168,7 +273,7 @@ def main(path: str) -> None:
         scene = CodeScene(job, compile_body(job["code"], ns))
         scene.render()
         # Hoạt ảnh dài hơn cảnh thì bị cắt khi render (EndScene giữa chừng): body_seconds chưa kịp ghi
-        result = {"ok": True, "seconds": round(scene.body_seconds if scene.body_seconds is not None else scene.time, 2),
+        result = {"ok": True, "seconds": round(float(scene.body_seconds if scene.body_seconds is not None else scene.time), 2),
                   "cut": scene.body_seconds is None}
     except BaseException as e:  # noqa: BLE001 — mọi lỗi của code AI đều trả về cho AI sửa
         result = {"ok": False, "error": _error(e)}
