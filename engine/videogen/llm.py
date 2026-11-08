@@ -399,6 +399,11 @@ def _media_ref(value) -> dict | None:
         for key in ("credit", "query", "title"):
             if value.get(key):
                 ref[key] = value[key]
+        # Hình ghim lại từ video cũ (project.revoice_spec): giữ loại và id asset để cách hiển thị/ghi công không đổi
+        if value.get("kind") in ("custom", "library", "web", "placeholder"):
+            ref["kind"] = value["kind"]
+        if value.get("library_id"):
+            ref["library_id"] = str(value["library_id"])
         tags = normalize_hashtags(value.get("hashtags"))
         if tags:
             ref["hashtags"] = tags

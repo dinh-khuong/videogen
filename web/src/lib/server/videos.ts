@@ -54,6 +54,12 @@ export function getVideo(id: string): VideoItem | null {
   return row ? toVideoItems([row])[0] : null;
 }
 
+/** Đường dẫn tuyệt đối của file video (cho engine mở lại video: --video). */
+export function videoFilePath(id: string): string | null {
+  const row = getRow(id);
+  return row ? path.join(MEDIA_DIR, row.file) : null;
+}
+
 export function getVideoDetail(id: string): VideoDetail | null {
   const row = getRow(id);
   if (!row) return null;
@@ -85,7 +91,7 @@ export function getVideoDetail(id: string): VideoDetail | null {
 }
 
 /** Phần của yêu cầu job không đi theo video (khớp VideoSettings). */
-const JOB_ONLY_FIELDS = ["topic", "script", "sourceVideoId", "feedback", "baseJobId"] as const;
+const JOB_ONLY_FIELDS = ["topic", "script", "sourceVideoId", "feedback", "baseJobId", "revoiceJobId"] as const;
 
 function parseSettings(text: string | null): VideoSettings | null {
   try {
@@ -101,6 +107,16 @@ function parseSettings(text: string | null): VideoSettings | null {
  * (chủ đề của job chỉ là tiêu đề kịch bản) nên thừa hưởng của video gốc; không có thì không lưu gì.
  */
 export function promptOf(input: JobInput, topic: string): Pick<NewVideo, "prompt" | "settings"> {
+  if (input.revoiceJobId) {
+    // Đổi giọng: cùng prompt và cài đặt với video gốc, chỉ giọng đọc là của yêu cầu này
+    const source = input.sourceVideoId ? getRow(input.sourceVideoId) : undefined;
+    const base = source ? parseSettings(source.settings) : null;
+    const voice = {
+      language: input.language, voice: input.voice, voice2: input.voice2, voiceCast: input.voiceCast, voiceSteady: input.voiceSteady,
+      rate: input.rate, pitch: input.pitch, voiceEffect: input.voiceEffect,
+    };
+    return { prompt: source?.prompt ?? null, settings: base ? ({ ...base, ...voice } as VideoSettings) : null };
+  }
   if (!input.script) {
     const settings: Partial<JobInput> = { ...input };
     for (const field of JOB_ONLY_FIELDS) delete settings[field];

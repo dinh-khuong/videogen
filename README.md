@@ -264,11 +264,54 @@ python main.py ...                                                              
 
 Xem tất cả tùy chọn: `python -m videogen -h`
 
+
+### Mở lại video cũ (project)
+
+Mỗi job xong để lại trong `data/jobs/<id>/` mọi thứ đã dùng để dựng video; `project` gom chúng thành một bản mô tả để các tính năng sau
+(đổi giọng/nhạc, sửa một cảnh rồi dựng lại, ghép cảnh của video cũ vào video mới...) đọc và sửa thay vì đoán lại từ đống file:
+
+```
+python -m videogen project data/jobs/<id>                  # tóm tắt: các cảnh, giọng, hình, thời điểm, file thiếu
+python -m videogen project data/jobs/<id> --json           # toàn bộ project (đường dẫn tuyệt đối) cho chương trình khác đọc
+python -m videogen project data/jobs/<id> --video data/media/videos/<id>.mp4   # web cất video ở media/videos
+python -m videogen project data/jobs/<id> --save           # ghi/làm mới data/jobs/<id>/project.json
+```
+
+- Mỗi job mới ghi `project.json` ngay khi xong. Job làm **trước đó** chưa có file này nhưng vẫn mở được: engine dựng lại từ
+  `script.json`, `spec.json`, `result.json` (hình/clip từng bước), `audio/` (giọng từng cảnh, thời điểm từng từ/câu, từng câu riêng) và
+  `manim_code/` (clip cảnh code), rồi tính thời điểm từng cảnh bằng đúng hàm của renderer. Tổng thời lượng dựng lại phải khớp video đã
+  xuất (`timeline.matches_video`); lệch hoặc thiếu file thì nằm trong `problems` (`--check` thoát mã 1).
+- Mỗi cảnh (`scenes[]`): `key` (`intro` | `step_NN` | `outro`), lời, `start`/`duration`/`transition_in`, `audio` (file giọng, file thời điểm
+  từng từ, các câu diễn xuất kèm thời điểm và file riêng), `visuals` (hình/clip chính), `extras` (overlay/sticker), `code` + `code_clip`.
+  Đường dẫn trong `project.json` tính từ thư mục job nên chép/đổi chỗ thư mục job vẫn mở được; thư mục `data` chép từ máy khác (vd Windows) thì
+  file được tìm lại dưới `jobs/<id>/` và `media/` của data đang mở.
+- `project.json` có vân tay của `script.json` + `spec.json`: sửa tay hai file đó thì bản chụp cũ bị bỏ và project được dựng lại từ file.
+- Trong Python: `from videogen.project import load_project; project = load_project(Path("data/jobs/<id>"))`.
+
+#### Đổi giọng video cũ
+
+```
+python -m videogen revoice data/jobs/<id> --voice vi-VN-HoaiMyNeural                 # giọng khác, giữ tốc độ/cao độ cũ
+python -m videogen revoice data/jobs/<id> --voice zerotts:maichi --rate +5% --out output/ban_moi
+python -m videogen revoice data/jobs/<id> --voice vi-VN-NamMinhNeural --spec-only    # chỉ in spec job sẽ chạy
+```
+
+Trên web: trang video có thẻ **Đổi giọng** (chọn giọng như khi tạo video, bấm "Tạo video với giọng mới"): ra một video mới, video gốc không đổi.
+Spec job tương đương: `{"work_dir": "...", "revoice": {"from": "<thư mục job cũ>", "video": "<file video cũ, tùy chọn>"}, "voice": "...", "rate": "+5%", ...}`
+(các khóa giọng: `language`, `voice`, `voice2`, `voice_cast`, `voice_steady`, `rate`, `pitch`, `voice_effect`; khóa có mặt là khóa được đổi).
+
+- Engine mở project của video cũ rồi dựng spec thật: **kịch bản, tùy chọn dựng (renderer, độ phân giải, phong cách, nhạc) và đúng những hình/clip đã dùng được giữ nguyên** (ghim vào
+  `step.visuals`, kèm loại hình, id asset và ghi công; file nằm trong thư mục job cũ được liên kết cứng sang job mới nên job mới không phụ thuộc job cũ). Không gọi AI viết kịch bản, không tìm lại ảnh.
+- Chỉ giọng đọc được tạo lại. Thời lượng cảnh đổi theo giọng mới nên cảnh vẽ bằng code được dựng lại cho khớp lời. Tốc độ/cao độ không nêu thì giữ mức cuối cùng của video cũ (đã gồm phần AI tinh chỉnh); đổi `voice`/`voice2` mà không nêu `voice_cast` thì bỏ dàn giọng cũ.
+- Thư mục job mới có `spec.revoice.json` (yêu cầu gốc), `spec.json` (spec đã dùng) và `project.json` như mọi job.
+
 ### Các lệnh dành cho web app
 
 | Lệnh | Việc làm |
 |---|---|
 | `python -m videogen job spec.json` | Chạy một job. Mỗi sự kiện tiến độ là một dòng `@@videogen {json}` trên stdout; kết quả ghi vào `<work_dir>/result.json`. `"renderer": "manim"` trong spec (hoặc `--renderer manim` với lệnh `make`) dựng hình bằng ManimGL |
+| `python -m videogen project data/jobs/<id> [--video file.mp4] [--json] [--save] [--rebuild] [--check]` | Mở một video đã làm (thư mục job) thành **project**: kịch bản, từng cảnh (giọng + thời điểm từng câu/từ, hình/clip, code, thời điểm/thời lượng/chuyển cảnh trong video), nhạc, file video. Chỉ đọc, không gọi AI/tạo giọng/tải ảnh; xem mục *Mở lại video cũ* |
+| `python -m videogen revoice data/jobs/<id> --voice <giọng> [--voice2 --rate --pitch --effect --steady] [--out dir] [--spec-only]` | **Đổi giọng** một video đã làm: giữ kịch bản, tùy chọn dựng và đúng những hình/clip đã dùng, chỉ tạo lại giọng đọc rồi dựng video mới trong thư mục job mới (video cũ không đổi) |
 | `python -m videogen probe file... --thumbnail-dir dir` | In mảng JSON gồm kích thước/thời lượng của từng file và tạo thumbnail |
 | `python -m videogen analyze --spec spec.json` | Phân tích asset (OCR + AI tóm tắt); mỗi asset xong là một sự kiện `{"type": "asset", ...}` |
 | `python -m videogen voice-sample --voice=... --rate=... --pitch=... --out=file.mp3` | Tạo file nghe thử giọng đọc (nút "Nghe thử" trong form) |
@@ -332,6 +375,7 @@ engine/                      # Python: tạo video (process riêng, CLI)
     graphics.py              # Pillow: font theo ngôn ngữ, phụ đề, nhãn bước, title card, lời kêu gọi, logo
     video_builder.py         # timeline + track âm thanh (dùng chung mọi renderer); ghép từng khung hình bằng moviepy + Pillow
     probe.py                 # đọc thông tin ảnh/video, tạo thumbnail
+    project.py               # mở lại video đã làm (project.json: cảnh, giọng, hình, timeline); đọc được cả job cũ chưa có project.json
     dataset_import.py        # nhập ảnh từ dataset Hugging Face / thư mục vào Assets kèm nhãn
 engine-manim/                # renderer ManimGL cho engine/ (chỉ phần dựng hình)
   videogen_manim/

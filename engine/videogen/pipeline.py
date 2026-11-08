@@ -348,8 +348,11 @@ def _prepare_images(
                     out.append(StepImage(i + 1, Path(lib.path), "library", library_id=lib.id, media=lib.kind, position=len(out)))
             elif ref.get("path") and Path(ref["path"]).exists():
                 credit = ref.get("credit")
+                # kind/library_id: hình ghim lại từ video cũ (project.revoice_spec) giữ nguyên loại, nên cách hiển thị
+                # (_style_for: asset thư viện/ảnh tự chọn hiện trọn khung) và ghi công không đổi
                 out.append(StepImage(
-                    i + 1, Path(ref["path"]), "web", credit=Credit(**credit) if isinstance(credit, dict) else None,
+                    i + 1, Path(ref["path"]), ref.get("kind") or "web", library_id=ref.get("library_id"),
+                    credit=Credit(**credit) if isinstance(credit, dict) else None,
                     query=ref.get("query"), media=ref.get("media") or "image", position=len(out),
                     title=ref.get("title") or "", hashtags=list(ref.get("hashtags") or []), meme=bool(ref.get("meme")),
                 ))

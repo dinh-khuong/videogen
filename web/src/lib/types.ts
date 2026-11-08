@@ -208,6 +208,11 @@ export type JobInput = {
   renderer?: Renderer;
   /** độ phân giải: standard (720p) hoặc full_hd (cạnh ngắn 1080); job cũ: standard */
   resolution?: Resolution;
+  /**
+   * Đổi giọng video cũ: id job đã làm video đó. Engine mở project của job (engine/videogen/project.py), giữ kịch bản, tùy chọn dựng
+   * và đúng những hình/clip đã dùng, chỉ tạo lại giọng đọc theo các trường giọng của yêu cầu này.
+   */
+  revoiceJobId?: string | null;
   aspect: "16:9" | "9:16" | "1:1";
   layout: "normal" | "split";
   /** id asset video làm nền (bố cục chia đôi) */

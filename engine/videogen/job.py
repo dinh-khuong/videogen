@@ -225,12 +225,33 @@ def _options(spec: dict, reporter: JsonReporter) -> Options:
     )
 
 
+def revoice_request(request: dict) -> dict:
+    """Spec đầy đủ của một job đổi giọng: {"work_dir", "revoice": {"from": thư mục job cũ, "video"?: file video}, + khóa giọng
+    (project.VOICE_KEYS)}. Mở project của video cũ rồi dựng spec như project.revoice_spec."""
+    from .project import VOICE_KEYS, load_project, revoice_spec
+
+    info = request["revoice"]
+    project = load_project(Path(info["from"]), Path(info["video"]) if info.get("video") else None)
+    spec, notes = revoice_spec(project, Path(request["work_dir"]), {k: request[k] for k in VOICE_KEYS if k in request})
+    spec["topic"] = request.get("topic") or spec.get("topic") or project.title
+    for note in notes:
+        print(f"      ⚠️  {note}", flush=True)
+    return spec
+
+
 def run_job(spec_path: Path) -> int:
     reporter = JsonReporter()
     try:
         spec = json.loads(spec_path.read_text(encoding="utf-8"))
         if not spec.get("work_dir"):
             raise ValueError("Spec thiếu work_dir")
+        if spec.get("revoice"):
+            # Đổi giọng video cũ: spec thật dựng từ project của nó; thư mục job ghi lại spec đã dùng (spec.json) và yêu cầu gốc
+            request, spec = spec, revoice_request(spec)
+            work = Path(spec["work_dir"])
+            work.mkdir(parents=True, exist_ok=True)
+            (work / "spec.revoice.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
+            (work / "spec.json").write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
         if not spec.get("topic") and not spec.get("script"):
             raise ValueError("Spec cần topic hoặc script")
         opts = _options(spec, reporter)
@@ -246,6 +267,12 @@ def run_job(spec_path: Path) -> int:
         )
         data = result.to_dict()
         (work_dir / "result.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            from .project import snapshot
+
+            snapshot(work_dir, spec=spec)  # project.json: để mở lại video này sau (xem project.py); lỗi không được làm hỏng job
+        except Exception as e:  # noqa: BLE001
+            print(f"      ⚠️  Không ghi được project.json: {type(e).__name__}: {e}", flush=True)
         reporter.emit("result", result=data)
         return 0
     except ConfigError as e:

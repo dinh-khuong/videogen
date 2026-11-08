@@ -7,6 +7,7 @@ import { api, formatBytes, formatDate, formatDuration, useApi, useDocumentTitle 
 import type { Contact, JobDetail, JobInput, Page, VideoDetail, VoiceTuning } from "@/lib/types";
 import { languageOf, voiceLabel } from "@/lib/video-options";
 import { AssetThumb } from "./assets-library";
+import { RevoiceCard } from "./revoice-panel";
 import { ScriptEditor } from "./script-editor";
 import { Button, Card, ConfirmButton, DescriptionInput, ErrorBox, Field, Loading, TagList, TopicView, buttonClass, inputClass } from "./ui";
 import { PreviewStatus, VoicePreview, previewParams, useVoicePreview } from "./video-style-fields";
@@ -77,7 +78,7 @@ function AiVoiceCard({ tuning, jobId }: { tuning: VoiceTuning; jobId: string | n
           <PreviewStatus player={player} />
         </div>
       )}
-      <p className="text-xs text-zinc-500">Muốn đổi: “Sửa kịch bản & tạo lại”, thanh cao độ sẽ bắt đầu từ mức AI đã chỉnh.</p>
+      <p className="text-xs text-zinc-500">Muốn đổi: “Đổi giọng” (giữ nguyên kịch bản và hình) hoặc “Sửa kịch bản & tạo lại”, thanh cao độ sẽ bắt đầu từ mức AI đã chỉnh.</p>
     </Card>
   );
 }
@@ -272,6 +273,7 @@ export function VideoDetailView({ id }: { id: string }) {
         <div className="space-y-4">
           <MetaEditor key={video.description + video.title} video={video} onSaved={() => void reload()} />
           <PromptCard video={video} />
+          {video.jobId && <RevoiceCard video={video} />}
           {video.script?.voice_tuning?.final_pitch && <AiVoiceCard tuning={video.script.voice_tuning} jobId={video.jobId} />}
           <ContactLinks video={video} onChanged={() => void reload()} />
         </div>

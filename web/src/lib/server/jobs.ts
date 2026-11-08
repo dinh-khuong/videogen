@@ -29,7 +29,7 @@ import { HttpError } from "./files";
 import { folderExists } from "./folders";
 import { JOBS_DIR } from "./paths";
 import { contacts, jobs } from "./schema";
-import { getVideo, getVideoDetail } from "./videos";
+import { getVideo, getVideoDetail, videoFilePath } from "./videos";
 
 export type JobRow = typeof jobs.$inferSelect;
 
@@ -143,6 +143,13 @@ function validScript(script: unknown): script is Script {
 
 /** Kiểm tra và chuẩn hóa yêu cầu tạo video từ client. */
 export function validateInput(raw: Partial<JobInput>): JobInput {
+  const revoiceJobId = raw.revoiceJobId ? String(raw.revoiceJobId) : null;
+  if (revoiceJobId) {
+    const source = getJobRow(revoiceJobId);
+    if (!source?.videoId || !fs.existsSync(path.join(jobDir(revoiceJobId), "script.json"))) {
+      throw new HttpError(400, "Video gốc không còn dữ liệu (thư mục job) để đổi giọng");
+    }
+  }
   const script = raw.script ?? null;
   if (script && !validScript(script)) throw new HttpError(400, "Kịch bản không hợp lệ: mỗi bước cần có lời bình");
   const topic = String(raw.topic ?? script?.title ?? "").trim();
@@ -249,6 +256,7 @@ export function validateInput(raw: Partial<JobInput>): JobInput {
     script,
     sourceVideoId: raw.sourceVideoId || null,
     director,
+    revoiceJobId,
     // Âm thanh thư viện là của Đạo diễn AI (gắn vào từng câu thoại); kịch bản nhanh/kịch bản sửa tay không có khái niệm này
     soundEffects: director && raw.soundEffects === true,
     feedback: director ? feedback : null,
@@ -340,13 +348,9 @@ export function createJob(input: JobInput): JobItem {
   return toItem(getJobRow(id)!);
 }
 
-/** Spec JSON cho `python -m videogen job` (xem engine/videogen/job.py). Dựng lúc chạy để dùng dữ liệu mới nhất. */
-export function buildSpec(row: JobRow): Record<string, unknown> {
-  const input = JSON.parse(row.input) as JobInput;
-  const spec: Record<string, unknown> = {
-    work_dir: jobDir(row.id),
-    topic: input.topic,
-    num_steps: input.numSteps ?? null,
+/** Các trường giọng đọc của spec (khớp engine project.VOICE_KEYS). */
+function voiceSpec(input: JobInput): Record<string, unknown> {
+  return {
     language: input.language,
     voice: input.voice ?? null,
     voice2: input.voice2 ?? null,
@@ -359,11 +363,38 @@ export function buildSpec(row: JobRow): Record<string, unknown> {
         }
       : null,
     voice_steady: input.voiceSteady === true,
-    renderer: input.renderer ?? "classic",
-    resolution: input.resolution ?? "standard",
     rate: input.rate ?? null,
     pitch: input.pitch ?? null,
     voice_effect: input.voiceEffect ?? "none",
+  };
+}
+
+/**
+ * Spec đổi giọng: chỉ gồm yêu cầu (thư mục job cũ + giọng mới). Engine mở project của video cũ và dựng spec thật từ đó: kịch bản,
+ * tùy chọn dựng và hình/clip giữ nguyên (xem engine/videogen/job.py revoice_request).
+ */
+function revoiceSpec(row: JobRow, input: JobInput): Record<string, unknown> {
+  const source = getJobRow(input.revoiceJobId!);
+  const video = source?.videoId ? videoFilePath(source.videoId) : null;
+  return {
+    work_dir: jobDir(row.id),
+    topic: input.topic,
+    revoice: { from: jobDir(input.revoiceJobId!), ...(video ? { video } : {}) },
+    ...voiceSpec(input),
+  };
+}
+
+/** Spec JSON cho `python -m videogen job` (xem engine/videogen/job.py). Dựng lúc chạy để dùng dữ liệu mới nhất. */
+export function buildSpec(row: JobRow): Record<string, unknown> {
+  const input = JSON.parse(row.input) as JobInput;
+  if (input.revoiceJobId) return revoiceSpec(row, input);
+  const spec: Record<string, unknown> = {
+    work_dir: jobDir(row.id),
+    topic: input.topic,
+    num_steps: input.numSteps ?? null,
+    ...voiceSpec(input),
+    renderer: input.renderer ?? "classic",
+    resolution: input.resolution ?? "standard",
     ai_voice: input.aiVoice === true,
     video_type: input.videoType ?? "howto",
     tone: input.tone ?? "",

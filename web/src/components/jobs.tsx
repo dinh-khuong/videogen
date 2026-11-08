@@ -129,7 +129,9 @@ function LogView({ log }: { log: string }) {
 function describeInput(job: JobDetail): string[] {
   const i = job.input;
   const lines = [
-    i.script
+    i.revoiceJobId
+      ? "Đổi giọng video cũ: giữ nguyên kịch bản, hình và cách dựng, chỉ đọc lại bằng giọng mới"
+      : i.script
       ? "Kịch bản: sửa tay (không gọi AI)"
       : i.director
         ? `Đạo diễn AI${i.feedback ? " · sửa theo góp ý" : ""} · số cảnh: ${i.numSteps ? `khoảng ${i.numSteps}` : "AI quyết định"}`

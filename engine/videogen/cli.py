@@ -26,7 +26,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-SUBCOMMANDS = {"make", "job", "probe", "analyze", "doctor", "voice-sample", "zerotts-voices", "import-dataset"}
+SUBCOMMANDS = {"make", "job", "probe", "analyze", "doctor", "voice-sample", "zerotts-voices", "import-dataset", "project",
+               "revoice"}
 
 
 ANALYSIS_CACHE = ".videogen-analysis.json"
@@ -253,6 +254,79 @@ def cmd_probe(argv: list[str]) -> int:
     return probe_json(args.files, args.thumbnail_dir)
 
 
+def cmd_project(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="videogen project",
+        description="Mở một video đã làm (thư mục job: data/jobs/<id>) thành project: kịch bản, từng cảnh (giọng, hình, thời điểm), "
+                    "nhạc, file video. Chỉ đọc, không gọi AI hay tạo lại gì.")
+    parser.add_argument("path", type=Path, help="Thư mục job hoặc file project.json")
+    parser.add_argument("--video", type=Path, help="File video đã xuất, nếu nó không còn nằm trong thư mục job")
+    parser.add_argument("--json", action="store_true", help="In toàn bộ project dạng JSON (đường dẫn tuyệt đối)")
+    parser.add_argument("--save", action="store_true", help="Ghi (hoặc làm mới) project.json trong thư mục job")
+    parser.add_argument("--rebuild", action="store_true", help="Bỏ qua project.json có sẵn, dựng lại từ file của job")
+    parser.add_argument("--check", action="store_true", help="Thoát mã 1 nếu có vấn đề (thiếu file, lệch thời lượng)")
+    args = parser.parse_args(argv)
+
+    from . import project as projects
+
+    try:
+        project = projects.load_project(args.path, args.video, rebuild=args.rebuild)
+        if args.save:
+            projects.save(project)
+    except projects.ProjectError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(project.to_dict(), ensure_ascii=False, indent=2))
+    else:
+        print(projects.describe(project))
+    return 1 if args.check and project.problems else 0
+
+
+def cmd_revoice(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="videogen revoice",
+        description="Đổi giọng một video đã làm: giữ kịch bản, tùy chọn dựng và đúng những hình/clip đã dùng, chỉ tạo lại giọng đọc "
+                    "rồi dựng video mới (video cũ không đổi). Không gọi AI viết kịch bản, không tìm ảnh lại.")
+    parser.add_argument("path", type=Path, help="Thư mục job của video cũ (data/jobs/<id>)")
+    parser.add_argument("--video", type=Path, help="File video cũ, nếu nó không còn nằm trong thư mục job")
+    parser.add_argument("--voice", help="Giọng chính mới (vd vi-VN-NamMinhNeural, zerotts:quangminh)")
+    parser.add_argument("--voice2", help="Giọng thứ hai mới")
+    parser.add_argument("--rate", help="Tốc độ đọc, vd +10%% (không nêu: giữ mức của video cũ)")
+    parser.add_argument("--pitch", help="Cao độ, vd +5Hz (không nêu: giữ mức của video cũ)")
+    from .tts import VOICE_EFFECTS
+
+    parser.add_argument("--effect", choices=VOICE_EFFECTS, help="Hiệu ứng giọng")
+    parser.add_argument("--steady", action=argparse.BooleanOptionalAction, default=None, help="Giữ giọng đều, không đổi theo cảm xúc câu")
+    parser.add_argument("-o", "--out", type=Path, help="Thư mục job mới (mặc định: output/<id>_doigiong)")
+    parser.add_argument("--spec-only", action="store_true", help="Chỉ in spec job sẽ chạy, không dựng")
+    args = parser.parse_args(argv)
+
+    from .job import revoice_request, run_job
+    from .pipeline import OUTPUT_ROOT
+    from .project import ProjectError
+
+    request: dict = {"revoice": {"from": str(args.path.resolve()), **({"video": str(args.video.resolve())} if args.video else {})}}
+    for key, value in (("voice", args.voice), ("voice2", args.voice2), ("rate", args.rate), ("pitch", args.pitch),
+                       ("voice_effect", args.effect), ("voice_steady", args.steady)):
+        if value is not None:
+            request[key] = value
+    if len(request) == 1:
+        parser.error("Cần ít nhất một tùy chọn giọng: --voice, --voice2, --rate, --pitch, --effect hoặc --steady")
+    out = (args.out or OUTPUT_ROOT / f"{args.path.resolve().name[:8]}_doigiong").resolve()
+    request["work_dir"] = str(out)
+    try:
+        if args.spec_only:
+            print(json.dumps(revoice_request(request), ensure_ascii=False, indent=2))
+            return 0
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "spec.json").write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
+        return run_job(out / "spec.json")
+    except ProjectError as e:
+        print(f"LỖI: {e}", file=sys.stderr)
+        return 2
+
+
 def cmd_analyze(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="videogen analyze", description="Đọc chữ trong ảnh/video (OCR) và nhờ AI tóm tắt nội dung."
@@ -415,5 +489,7 @@ def main(argv: list[str] | None = None) -> None:
         "voice-sample": cmd_voice_sample,
         "zerotts-voices": cmd_zerotts_voices,
         "import-dataset": cmd_import_dataset,
+        "project": cmd_project,
+        "revoice": cmd_revoice,
     }[command]
     sys.exit(handler(argv))
