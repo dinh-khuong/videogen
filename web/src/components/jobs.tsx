@@ -146,9 +146,9 @@ function describeInput(job: JobDetail): string[] {
     const writing = i.writingStyle && i.writingStyle !== "auto" ? ` · phong cách ${WRITING_STYLES[i.writingStyle].label.toLowerCase()}` : "";
     lines.push(`Loại: ${VIDEO_TYPES[i.videoType ?? "howto"].label} · ${LENGTHS[i.length ?? "medium"].label}${writing}${i.tone ? ` · giọng văn ${i.tone}` : ""}`);
   }
-  if (i.voice || i.rate || i.pitch || i.voiceEffect || i.aiVoice) {
+  if (i.voice || i.rate || i.pitch || i.voiceEffect || i.aiVoice || i.voiceMute) {
     const voices = [voiceLabel(i.voice) || "mặc định", i.voice2 ? `${voiceLabel(i.voice2)} (${i.writingStyle === "dialogue" ? "nhân vật 2" : "xen kẽ"})` : ""].filter(Boolean).join(" + ");
-    lines.push(`Giọng: ${voices}${i.rate && i.rate !== "+0%" ? ` · tốc độ ${i.rate}` : ""}${i.pitch && i.pitch !== "+0Hz" ? ` · cao độ ${i.pitch}` : ""}${i.voiceEffect && i.voiceEffect !== "none" ? ` · hiệu ứng ${VOICE_EFFECTS[i.voiceEffect].toLowerCase()}` : ""}${i.aiVoice ? " · AI được tinh chỉnh" : ""}${i.voiceSteady ? " · giữ giọng đều" : ""}`);
+    lines.push(`Giọng: ${voices}${i.rate && i.rate !== "+0%" ? ` · tốc độ ${i.rate}` : ""}${i.pitch && i.pitch !== "+0Hz" ? ` · cao độ ${i.pitch}` : ""}${i.voiceEffect && i.voiceEffect !== "none" ? ` · hiệu ứng ${VOICE_EFFECTS[i.voiceEffect].toLowerCase()}` : ""}${i.aiVoice ? " · AI được tinh chỉnh" : ""}${i.voiceSteady ? " · giữ giọng đều" : ""}${i.voiceMute ? ' · video câm (giọng chỉ ngân "...")' : ""}`);
   }
   if (i.voiceCast) {
     const c = i.voiceCast;

@@ -1181,6 +1181,10 @@ class Director:
                          "không được đọc (mỗi từ chỉ thành tiếng ngân \"...\") và không có phụ đề. Không dùng title_card, heading, "
                          "meme top/bottom, pop_text; manim_code vẽ công thức/đồ thị/hình, không chữ (hệ thống từ chối); "
                          "ảnh/clip thật phải không có chữ.")
+        elif opts.voice_mute:
+            parts.append("VIDEO KHÔNG LỜI: giọng đọc chỉ ngân \"...\" thay cho từng từ của lời thoại, người xem không nghe được chữ nào; "
+                         "nội dung chỉ tới họ qua hình, phụ đề (nếu bật) và chữ trên hình. Hình phải tự kể được câu chuyện; lời thoại "
+                         "vẫn viết đầy đủ (hiện thành phụ đề) nhưng ngắn gọn.")
         if self.manim:
             parts.append("Video dựng bằng ManimGL: lập trình hình cho cảnh bằng manim_code (luật HÌNH VẼ BẰNG CODE). "
                          + ("Có LaTeX (Tex)." if self.tex else "Không có LaTeX: công thức viết bằng Text + unicode."))

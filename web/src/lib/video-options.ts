@@ -512,6 +512,8 @@ export type VoiceSettings = {
   cast: VoiceCast | null;
   /** giữ giọng đều suốt video: không đổi tốc độ/cao độ theo cảm xúc từng câu */
   steady: boolean;
+  /** video câm: engine đổi từng từ của lời bình thành "..." trước khi đưa vào mô hình giọng đọc (giọng ZeroTTS); phụ đề vẫn là chữ thật */
+  mute: boolean;
 };
 
 export const DEFAULT_VOICE: VoiceSettings = {
@@ -524,10 +526,11 @@ export const DEFAULT_VOICE: VoiceSettings = {
   aiTune: true,
   cast: null,
   steady: false,
+  mute: false,
 };
 
 /** Giọng kiểu các kênh quen thuộc (tiếng Việt): đặt cùng lúc giọng, tốc độ, cao độ, hiệu ứng. */
-export const VOICE_PERSONAS: { label: string; hint: string; voice: Omit<VoiceSettings, "language" | "voice2" | "aiTune" | "cast" | "steady"> }[] = [
+export const VOICE_PERSONAS: { label: string; hint: string; voice: Omit<VoiceSettings, "language" | "voice2" | "aiTune" | "cast" | "steady" | "mute"> }[] = [
   { label: "Kênh kiến thức", hint: "Nam trầm, đọc nhanh vừa", voice: { voice: "vi-VN-NamMinhNeural", rate: "+10%", pitch: "-6Hz", effect: "none" } },
   { label: "Chị Google", hint: "Giọng meme kinh điển", voice: { voice: "gtts:vi", rate: "+15%", pitch: "+0Hz", effect: "none" } },
   { label: "Anh Google", hint: "Giọng Google nam, trầm", voice: { voice: "gtts:vi-male", rate: "+15%", pitch: "+0Hz", effect: "none" } },

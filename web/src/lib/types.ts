@@ -188,6 +188,8 @@ export type JobInput = {
   voiceCast?: VoiceCast | null;
   /** giữ giọng đều: không đổi tốc độ/cao độ theo cảm xúc từng câu (job cũ: không) */
   voiceSteady?: boolean;
+  /** video câm: mỗi từ của lời bình đổi thành "..." trước khi đưa vào mô hình giọng đọc (job cũ: không) */
+  voiceMute?: boolean;
   rate?: string;
   /** cao độ giọng, vd "+6Hz" */
   pitch?: string;

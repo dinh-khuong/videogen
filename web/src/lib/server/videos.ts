@@ -112,7 +112,7 @@ export function promptOf(input: JobInput, topic: string): Pick<NewVideo, "prompt
     const source = input.sourceVideoId ? getRow(input.sourceVideoId) : undefined;
     const base = source ? parseSettings(source.settings) : null;
     const voice = {
-      language: input.language, voice: input.voice, voice2: input.voice2, voiceCast: input.voiceCast, voiceSteady: input.voiceSteady,
+      language: input.language, voice: input.voice, voice2: input.voice2, voiceCast: input.voiceCast, voiceSteady: input.voiceSteady, voiceMute: input.voiceMute,
       rate: input.rate, pitch: input.pitch, voiceEffect: input.voiceEffect,
     };
     return { prompt: source?.prompt ?? null, settings: base ? ({ ...base, ...voice } as VideoSettings) : null };

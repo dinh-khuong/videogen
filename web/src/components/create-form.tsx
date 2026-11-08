@@ -145,6 +145,7 @@ function sanitize(p: Partial<Settings>): Settings {
       aiTune: typeof p.voice?.aiTune === "boolean" ? p.voice.aiTune : DEFAULTS.voice.aiTune,
       cast: normalizeCast(p.voice?.cast),
       steady: p.voice?.steady === true,
+      mute: p.voice?.mute === true,
     },
     style: p.style ? normalizeStyle(p.style) : DEFAULTS.style,
     videoType: pick(p.videoType, (v) => typeof v === "string" && Object.hasOwn(VIDEO_TYPES, v), DEFAULTS.videoType),
@@ -225,6 +226,7 @@ function settingsFromJob(input: VideoSettings): Partial<Settings> {
       // job cũ chưa có dàn giọng: tự động như trước
       cast: input.voiceCast ?? null,
       steady: input.voiceSteady === true,
+      mute: input.voiceMute === true,
     },
     style: input.style ?? LEGACY_STYLE,
     videoType: input.videoType,
@@ -380,6 +382,7 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
       voice2: s.voice.cast ? null : s.voice.voice2 || null,
       voiceCast: s.voice.cast,
       voiceSteady: s.voice.steady,
+      voiceMute: s.voice.mute || mute,
       rate: s.voice.rate,
       pitch: s.voice.pitch,
       voiceEffect: s.voice.effect,
@@ -556,7 +559,13 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
               <Choice
                 key={k}
                 active={s.videoType === k}
-                onClick={() => setS((prev) => ({ ...prev, videoType: k, ...(k === "mute" ? { director: true, renderer: "manim" as const } : {}) }))}
+                onClick={() =>
+                  setS((prev) => ({
+                    ...prev,
+                    videoType: k,
+                    ...(k === "mute" ? { director: true, renderer: "manim" as const, voice: { ...prev.voice, mute: true } } : {}),
+                  }))
+                }
                 title={VIDEO_TYPES[k].label}
               >
                 {VIDEO_TYPES[k].hint}

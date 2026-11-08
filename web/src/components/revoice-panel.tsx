@@ -53,6 +53,7 @@ function RevoiceForm({ video, source, onCancel }: { video: VideoDetail; source: 
           aiTune: false,
           cast: source.voiceCast ?? null,
           steady: source.voiceSteady === true,
+          mute: source.voiceMute === true,
         }
       : { ...DEFAULT_VOICE, aiTune: false };
     return tuning ? { ...base, rate: tuning.final_rate || base.rate, pitch: tuning.final_pitch || base.pitch } : base;
@@ -77,6 +78,7 @@ function RevoiceForm({ video, source, onCancel }: { video: VideoDetail; source: 
           voice2: voice.cast ? null : voice.voice2 || null,
           voiceCast: voice.cast,
           voiceSteady: voice.steady,
+          voiceMute: voice.mute,
           rate: voice.rate,
           pitch: voice.pitch,
           voiceEffect: voice.effect,

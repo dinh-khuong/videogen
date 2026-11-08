@@ -500,7 +500,7 @@ def describe(project: Project) -> str:
 
 # ===== Đổi giọng =====
 
-VOICE_KEYS = ("language", "voice", "voice2", "voice_cast", "voice_steady", "rate", "pitch", "voice_effect")
+VOICE_KEYS = ("language", "voice", "voice2", "voice_cast", "voice_steady", "voice_mute", "rate", "pitch", "voice_effect")
 
 
 def _adopt(file: str, old_dir: Path, images_dir: Path) -> str:

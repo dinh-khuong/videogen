@@ -220,6 +220,7 @@ export function validateInput(raw: Partial<JobInput>): JobInput {
     voice2: voice2 && voice2 !== voice && !voiceCast ? voice2 : null,
     voiceCast,
     voiceSteady: raw.voiceSteady === true,
+    voiceMute: raw.voiceMute === true,
     rate,
     pitch,
     voiceEffect: raw.voiceEffect && Object.hasOwn(VOICE_EFFECTS, raw.voiceEffect) ? raw.voiceEffect : "none",
@@ -363,6 +364,7 @@ function voiceSpec(input: JobInput): Record<string, unknown> {
         }
       : null,
     voice_steady: input.voiceSteady === true,
+    voice_mute: input.voiceMute === true || input.videoType === "mute",
     rate: input.rate ?? null,
     pitch: input.pitch ?? null,
     voice_effect: input.voiceEffect ?? "none",

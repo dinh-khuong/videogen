@@ -13,6 +13,7 @@ Spec (mọi trường trừ work_dir đều tùy chọn; cần topic hoặc scri
   "voice_cast": null,                       # dàn giọng (null = tự động, như cũ): {"count": 1-4, "switch": "scene" | "character",
                                             #   "main_name": "", "voices": [{"voice", "rate", "pitch", "name"}]} (giọng 2..count)
   "voice_steady": false,                    # giữ giọng đều: không đổi tốc độ/cao độ theo cảm xúc từng câu
+  "voice_mute": false,                      # video câm: mỗi từ của lời bình đổi thành "..." trước khi đưa vào TTS (ép giọng ZeroTTS)
   "pitch": "+0Hz",                          # cao độ giọng, vd "+5Hz" / "-8Hz"
   "voice_effect": "none",                   # none | cute | chipmunk | deep | robot | radio | echo
   "ai_voice": false,                        # cho AI tinh chỉnh cao độ/tốc độ giọng cho hợp video (quanh rate/pitch)
@@ -180,6 +181,7 @@ def _options(spec: dict, reporter: JsonReporter) -> Options:
         voice2=spec.get("voice2") or None,
         voice_cast=parse_cast(spec.get("voice_cast"), _check_prosody),
         voice_steady=bool(spec.get("voice_steady")),
+        voice_mute=bool(spec.get("voice_mute")),
         rate=spec.get("rate") or None,
         pitch=spec.get("pitch") or None,
         voice_effect=voice_effect,

@@ -113,6 +113,8 @@ def cmd_make(argv: list[str]) -> int:
                         help="Hiệu ứng giọng: cute (dễ thương), chipmunk (sóc chuột), deep (trầm), robot, radio, echo (vang)")
     parser.add_argument("--ai-voice", action="store_true",
                         help="Cho AI tinh chỉnh cao độ/tốc độ giọng (quanh --pitch/--rate) cho hợp không khí video")
+    parser.add_argument("--voice-mute", action="store_true",
+                        help="Video câm: mỗi từ của lời bình đổi thành \"...\" trước khi đưa vào TTS (dùng giọng ZeroTTS)")
     parser.add_argument("--type", dest="video_type", choices=VIDEO_TYPES, default="howto",
                         help="Loại video: howto (hướng dẫn), listicle (top danh sách), tips (mẹo), facts (sự thật thú vị), "
                              "promo (giới thiệu/quảng cáo), story (kể chuyện)")
@@ -194,6 +196,7 @@ def cmd_make(argv: list[str]) -> int:
         pitch=args.pitch,
         voice_effect=args.voice_effect,
         ai_voice=args.ai_voice,
+        voice_mute=args.voice_mute,
         video_type=args.video_type,
         tone=args.tone,
         writing_style=args.writing_style,
@@ -298,6 +301,8 @@ def cmd_revoice(argv: list[str]) -> int:
 
     parser.add_argument("--effect", choices=VOICE_EFFECTS, help="Hiệu ứng giọng")
     parser.add_argument("--steady", action=argparse.BooleanOptionalAction, default=None, help="Giữ giọng đều, không đổi theo cảm xúc câu")
+    parser.add_argument("--mute", action=argparse.BooleanOptionalAction, default=None,
+                        help="Video câm: mỗi từ đổi thành \"...\" trước khi đưa vào TTS (dùng giọng ZeroTTS)")
     parser.add_argument("-o", "--out", type=Path, help="Thư mục job mới (mặc định: output/<id>_doigiong)")
     parser.add_argument("--spec-only", action="store_true", help="Chỉ in spec job sẽ chạy, không dựng")
     args = parser.parse_args(argv)
@@ -308,11 +313,11 @@ def cmd_revoice(argv: list[str]) -> int:
 
     request: dict = {"revoice": {"from": str(args.path.resolve()), **({"video": str(args.video.resolve())} if args.video else {})}}
     for key, value in (("voice", args.voice), ("voice2", args.voice2), ("rate", args.rate), ("pitch", args.pitch),
-                       ("voice_effect", args.effect), ("voice_steady", args.steady)):
+                       ("voice_effect", args.effect), ("voice_steady", args.steady), ("voice_mute", args.mute)):
         if value is not None:
             request[key] = value
     if len(request) == 1:
-        parser.error("Cần ít nhất một tùy chọn giọng: --voice, --voice2, --rate, --pitch, --effect hoặc --steady")
+        parser.error("Cần ít nhất một tùy chọn giọng: --voice, --voice2, --rate, --pitch, --effect, --steady hoặc --mute")
     out = (args.out or OUTPUT_ROOT / f"{args.path.resolve().name[:8]}_doigiong").resolve()
     request["work_dir"] = str(out)
     try:

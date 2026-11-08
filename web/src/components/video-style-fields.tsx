@@ -524,6 +524,12 @@ export function VoiceFields({
           hint={`AI được chỉnh thêm cao độ (±${AI_TUNE_PITCH_LIMIT}Hz) và tốc độ (±${AI_TUNE_RATE_LIMIT}%) quanh mức bạn chọn theo không khí video — vd chuyện ma trầm, chậm hơn; quảng cáo sáng, nhanh hơn. Mức AI chọn và lý do hiện ở trang video, nghe thử được.`}
         />
       )}
+      <Toggle
+        checked={value.mute}
+        onChange={(mute) => set({ mute })}
+        label="Video câm"
+        hint={`Mỗi từ của lời bình được đổi thành "..." trước khi đưa vào mô hình giọng đọc: giọng chỉ ngân, không đọc chữ nào. Dùng giọng ZeroTTS (giọng khác không ngân được "..."). Phụ đề vẫn hiện chữ thật nếu bạn bật.`}
+      />
       <CastFields value={value} onChange={(patch) => set(patch)} player={player} fpt={fpt} zerotts={zerotts} dialogue={dialogue} />
     </div>
   );

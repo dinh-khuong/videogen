@@ -48,6 +48,9 @@ class Options:
     # Dàn giọng: số người nói, chuyển giọng theo cảnh/nhân vật, giọng riêng từng người (None = tự động, cách cũ)
     voice_cast: VoiceCast | None = None
     voice_steady: bool = False  # giữ giọng đều: mọi câu đọc đúng tốc độ/cao độ của người nói, không đổi theo cảm xúc
+    # Video câm: mỗi từ của lời bình đổi thành "..." trước khi đưa vào mô hình giọng đọc (xem mute_text, MUTE_VOICE); phụ đề
+    # (nếu bật) vẫn là chữ thật. Loại video "mute" luôn bật (xem apply_mute)
+    voice_mute: bool = False
     rate: str | None = None
     pitch: str | None = None  # cao độ giọng, vd "+5Hz" (trong trẻo hơn) hoặc "-8Hz" (trầm hơn)
     voice_effect: str = "none"  # hiệu ứng giọng: cute | chipmunk | deep | robot | radio | echo (xem tts.VOICE_EFFECTS)
@@ -525,6 +528,7 @@ def apply_mute(opts: Options) -> None:
         return
     opts.style.subtitle_style, opts.style.no_text = "none", True
     opts.director, opts.renderer, opts.writing_style = True, "manim", "narrator"
+    opts.voice_mute = True
 
 
 def _prepare_audio(
@@ -776,7 +780,7 @@ def run(
         # Cách cũ: giọng thứ hai đọc xen kẽ các bước, trừ khi kịch bản là hội thoại (câu "second" = nhân vật 2)
         by_scene = bool(voice2) and not director and not dialogue
         voice_label = (f"{voice}, giọng phụ {voice2}" if director or dialogue else f"{voice} + {voice2} xen kẽ") if voice2 else voice
-    mute = opts.video_type == "mute"
+    mute = opts.voice_mute
     if mute:
         # Video câm: một giọng ZeroTTS (giọng khác không ngân được "...", chỉ ra khoảng lặng)
         voice = voice if provider_of(voice) == "zerotts" else MUTE_VOICE
