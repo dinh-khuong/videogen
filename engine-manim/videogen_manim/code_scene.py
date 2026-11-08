@@ -14,7 +14,6 @@ import builtins
 import json
 import math
 import random
-import subprocess
 import sys
 import textwrap
 import traceback
@@ -26,6 +25,7 @@ import numpy as np
 
 import _manim  # noqa: F401  (nạp manimlib trước khi import các lớp của nó)
 import manimlib
+from framepipe import FrameSink
 from manimlib.camera import camera as camera_module
 from manimlib.config import manim_config
 from manimlib.scene.scene import EndScene, Scene
@@ -98,7 +98,7 @@ class CodeScene(Scene):
         self.max_frames = math.ceil(self.duration * self.fps)
         self.frames = 0
         self.body_seconds: float | None = None  # thời lượng hoạt ảnh code của AI (chưa tính phần giữ hình tới hết cảnh)
-        self.writer: subprocess.Popen | None = None
+        self.sink: FrameSink | None = None
         self.check = not job.get("out")
         # Shader của manimgl chuẩn hóa tọa độ theo FRAME_WIDTH: đặt theo khung của video này (như builder.VideoScene)
         camera_module.FRAME_WIDTH = shape[0]
@@ -128,29 +128,27 @@ class CodeScene(Scene):
         self.wait_until(self.duration)
 
     def emit_frame(self) -> None:
-        if self.skip_animations or not self.writer:
+        if self.skip_animations or not self.sink:
             return
         if self.frames >= self.max_frames:
             raise EndScene()  # hoạt ảnh dài hơn cảnh: phần thừa bị cắt
-        self.writer.stdin.write(self.camera.get_raw_fbo_data())
+        self.sink.push(self.camera)
         self.frames += 1
 
     def render(self) -> None:
         if not self.check:
             w, h = self.job["size"]
-            self.writer = subprocess.Popen([
+            self.sink = FrameSink([
                 self.job.get("ffmpeg") or "ffmpeg", "-v", "error", "-y",
                 "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(self.fps), "-i", "-",
                 "-vf", "vflip", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", str(self.job["out"]),
-            ], stdin=subprocess.PIPE)
+            ], self.camera)
         try:
             self.run()
         finally:
-            if self.writer:
-                self.writer.stdin.close()
-                if self.writer.wait():
-                    raise RuntimeError("ffmpeg ghi clip lỗi")
+            if self.sink and self.sink.close():
+                raise RuntimeError("ffmpeg ghi clip lỗi")
 
 
 def _error(e: BaseException) -> str:

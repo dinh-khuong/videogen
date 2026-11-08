@@ -17,6 +17,7 @@ from videogen.graphics import Fonts, _layout_words, wrap_balanced
 from videogen.style import text_color_on
 from videogen.subtitles import Cue
 
+from .grading import frame_grade
 from . import _manim  # noqa: F401  (nạp manimlib trước khi import các lớp của nó)
 from manimlib.mobject.geometry import Circle, Rectangle, RoundedRectangle
 from manimlib.mobject.mobject import Mobject
@@ -218,12 +219,14 @@ def image_mobject(img: Image.Image, cache_dir: Path, name: str, width: float) ->
 class VideoMobject(ImageMobject):
     """Clip video phát trong khung Manim: ffmpeg giải mã sẵn đúng kích thước/fps, mỗi khung hình ghi đè texture.
 
-    Tắt tiếng, tự lặp khi clip ngắn hơn thời gian hiện. `grade`: bộ lọc màu (Pillow) áp lên từng khung.
+    Tắt tiếng, tự lặp khi clip ngắn hơn thời gian hiện. `grade`: bộ lọc màu (Pillow) áp lên từng khung; có numba thì
+    kernel (grading.py) làm thay, cho ra đúng từng byte nhưng nhanh hơn hàng chục lần.
     """
 
     def __init__(self, path: Path, size: tuple[int, int], fps: int, cache_dir: Path, ffmpeg: str, cover: bool = True,
                  grade=None) -> None:
         self.size, self.fps, self.grade = size, fps, grade
+        self.fast_grade = frame_grade(grade, size) if grade else None
         w, h = size
         fit = f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}" if cover else f"scale={w}:{h}"
         self.command = [ffmpeg, "-v", "error", "-stream_loop", "-1", "-i", str(path), "-an",
@@ -239,8 +242,17 @@ class VideoMobject(ImageMobject):
         super().__init__(str(still))
 
     def _image(self, data: bytes) -> Image.Image:
+        if self.fast_grade:
+            return Image.frombuffer("RGBA", self.size, self.fast_grade(data), "raw", "RGBA", 0, 1)
         img = Image.frombuffer("RGBA", self.size, data, "raw", "RGBA", 0, 1)
         return self.grade(img.convert("RGB")).convert("RGBA") if self.grade else img
+
+    def _pixels(self, data: bytes):
+        """Dữ liệu RGBA của khung để ghi vào texture, đã lọc màu (mảng của kernel dùng lại bộ đệm, ghi vào texture trước
+        khi lọc khung sau)."""
+        if self.fast_grade:
+            return self.fast_grade(data)
+        return self._image(data).tobytes() if self.grade else data
 
     def _read(self) -> bytes | None:
         if self.proc is None:
@@ -258,7 +270,7 @@ class VideoMobject(ImageMobject):
                 break
             self.shown += 1
         if data is not None:
-            self.pending = self._image(data).tobytes() if self.grade else data
+            self.pending = self._pixels(data)
 
     def get_shader_wrapper(self, ctx):
         wrapper = super().get_shader_wrapper(ctx)

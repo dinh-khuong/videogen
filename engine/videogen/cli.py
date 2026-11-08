@@ -383,13 +383,14 @@ def cmd_doctor(argv: list[str]) -> int:
 
         report["moviepy"] = moviepy.__version__
         report["ffmpeg"] = imageio_ffmpeg.get_ffmpeg_exe()
-        # Renderer ManimGL (engine-manim/): chỉ xem đã cài manimgl chưa, không mở OpenGL cho nhanh
+        # Renderer ManimGL (engine-manim/): chỉ xem đã cài manimgl (và numba, tăng tốc lọc màu) chưa, không mở OpenGL cho nhanh
         from importlib.metadata import PackageNotFoundError, version
 
-        try:
-            report["manimgl"] = version("manimgl")
-        except PackageNotFoundError:
-            report["manimgl"] = None
+        for package in ("manimgl", "numba"):
+            try:
+                report[package] = version(package)
+            except PackageNotFoundError:
+                report[package] = None
         # Công thức Tex trong cảnh Đạo diễn AI vẽ bằng code: cần latex, dvisvgm và gói preview (mẫu "basic" của ManimGL)
         kpse = shutil.which("kpsewhich")
         report["manim_tex"] = bool(shutil.which("latex") and shutil.which("dvisvgm") and kpse and subprocess.run(

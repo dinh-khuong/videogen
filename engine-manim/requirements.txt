@@ -2,3 +2,5 @@
 #   pip install -r engine/requirements.txt -r engine-manim/requirements.txt
 # Cần OpenGL 3.3+ (card đồ họa hoặc Mesa; máy không màn hình dùng EGL) và Pango để vẽ chữ.
 manimgl>=1.7.2
+# Tùy chọn: tăng tốc bộ lọc màu của khung hình clip/cảnh code (kernel numba, kết quả giống hệt Pillow). Không cài vẫn chạy, chỉ chậm hơn
+numba>=0.60

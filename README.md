@@ -169,7 +169,9 @@ npm install
 
 Nếu bạn dùng virtualenv, đặt nó ở `engine/.venv`; web app sẽ tự dùng Python trong đó. Cách khác là đặt `PYTHON_BIN` trong `web/.env.local` (xem `web/.env.example`).
 
-Renderer ManimGL (tùy chọn): `pip install -r engine-manim/requirements.txt` vào cùng môi trường Python (cài `manimgl`; cần OpenGL 3.3+ — card đồ họa hoặc Mesa, máy không màn hình dùng EGL — và Pango). Engine tự tìm `engine-manim/` cạnh `engine/` (đổi bằng biến `MANIM_ENGINE_DIR`); `python -m videogen doctor` cho biết đã cài `manimgl` chưa và có LaTeX cho công thức `Tex` chưa (`manim_tex`; cần `latex`, `dvisvgm` và gói `preview`, vd Fedora: `sudo dnf install texlive-dvisvgm texlive-preview`). Không có LaTeX thì AI viết công thức bằng chữ unicode.
+Renderer ManimGL (tùy chọn): `pip install -r engine-manim/requirements.txt` vào cùng môi trường Python (cài `manimgl`; cần OpenGL 3.3+ — card đồ họa hoặc Mesa, máy không màn hình dùng EGL — và Pango). Engine tự tìm `engine-manim/` cạnh `engine/` (đổi bằng biến `MANIM_ENGINE_DIR`); `python -m videogen doctor` cho biết đã cài `manimgl` và `numba` chưa và có LaTeX cho công thức `Tex` chưa (`manim_tex`; cần `latex`, `dvisvgm` và gói `preview`, vd Fedora: `sudo dnf install texlive-dvisvgm texlive-preview`). Không có LaTeX thì AI viết công thức bằng chữ unicode.
+`numba` (cài cùng file requirements) tăng tốc bộ lọc màu của từng khung hình clip và cảnh vẽ bằng code: kernel gộp cả chuỗi lọc của Pillow thành hai lượt duyệt điểm ảnh, cho ra đúng từng byte như Pillow nhưng nhanh hơn hàng chục lần (lần đầu biên dịch chừng 2-3 giây rồi được cache). Không cài numba thì engine dùng Pillow như trước; `VIDEOGEN_NUMBA=0` tắt kernel, `VIDEOGEN_NUMBA_THREADS` đổi số luồng của kernel (mặc định 2).
+Khung hình vẽ xong được đọc từ GPU không đồng bộ (PBO) và ghi vào ffmpeg ở luồng riêng, chồng với việc dựng khung kế (file hình ra giống hệt từng byte; cảnh code nhanh hơn chừng 10%, video chính nhanh hơn khi x264 chưa là nút thắt); `VIDEOGEN_ASYNC_FRAMES=0` quay về cách đọc/ghi đồng bộ cũ.
 
 ## Chạy
 
@@ -333,6 +335,9 @@ engine-manim/                # renderer ManimGL cho engine/ (chỉ phần dựng
   videogen_manim/
     builder.py               # build_video thay cho video_builder: Scene Manim chạy theo đồng hồ khung hình, chuyển cảnh
     mobjects.py              # lớp có hoạt ảnh, ảnh, clip video làm texture, phụ đề chữ vector (karaoke)
+    grading.py               # lọc màu từng khung hình clip bằng kernel numba (không có numba: quay về Pillow)
+    kernels.py               # kernel numba (khớp từng bit với ImageEnhance của Pillow)
+    framepipe.py             # đưa khung hình từ OpenGL sang ffmpeg: đọc PBO không đồng bộ + luồng ghi riêng (cả builder lẫn code_scene dùng)
     scripted.py              # cảnh Đạo diễn AI vẽ bằng code: kiểm tra, chạy thử, dựng clip từng cảnh
     code_scene.py            # tiến trình con chạy code ManimGL của AI (không API key, có giới hạn thời gian)
 web/                         # Next.js: giao diện + API + CRM

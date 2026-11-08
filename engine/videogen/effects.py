@@ -7,6 +7,7 @@ import random
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import NamedTuple
 
 from PIL import Image, ImageDraw, ImageEnhance
 
@@ -201,6 +202,15 @@ def _curve(shadows: float, highlights: float) -> Callable[[int], float]:
     return lambda v: v + shadows * (1 - v / 255) ** 2 + highlights * (v / 255) ** 2
 
 
+class GradeSpec(NamedTuple):
+    """Tham số của một bộ lọc màu, theo đúng thứ tự áp: bảng tra từng kênh -> độ bão hòa -> độ tương phản (mono: ảnh xám
+    rồi mới tương phản). Renderer nào có cách tính nhanh hơn Pillow (vd kernel numba của engine-manim) đọc từ đây."""
+    luts: tuple[list[int], list[int], list[int]] | None
+    saturation: float = 1.0
+    contrast: float = 1.0
+    mono: bool = False
+
+
 def _filter(luts: tuple[list[int], list[int], list[int]] | None, saturation: float = 1.0, contrast: float = 1.0):
     table = luts[0] + luts[1] + luts[2] if luts else None
 
@@ -213,11 +223,15 @@ def _filter(luts: tuple[list[int], list[int], list[int]] | None, saturation: flo
             img = ImageEnhance.Contrast(img).enhance(contrast)
         return img
 
+    apply.spec = GradeSpec(luts, saturation, contrast)
     return apply
 
 
 def _bw(img: Image.Image) -> Image.Image:
     return ImageEnhance.Contrast(img.convert("L")).enhance(1.12).convert("RGB")
+
+
+_bw.spec = GradeSpec(None, 1.0, 1.12, mono=True)
 
 
 COLOR_FILTER_FNS: dict[str, Callable[[Image.Image], Image.Image]] = {

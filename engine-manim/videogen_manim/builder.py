@@ -30,6 +30,7 @@ from manimlib.camera import camera as camera_module
 from manimlib.mobject.mobject import Group, Mobject
 from manimlib.scene.scene import Scene as ManimScene
 
+from .framepipe import FrameSink
 from .scripted import render_code_scenes, safe_area
 from .mobjects import (
     BLACK, WHITE, Canvas, Element, Subtitles, Typography, VideoMobject, accent_circle, full_frame_rect, hex_color,
@@ -256,14 +257,13 @@ class VideoScene(ManimScene):
             for n in self.logger.iter_bar(t=range(frames)):
                 undo = self._compose(n / self.fps)
                 self.update_frame(1 / self.fps)
-                writer.stdin.write(self.camera.get_raw_fbo_data())
+                writer.push(self.camera)
                 if n == thumb_at and self.thumbnail:
                     self._save_thumbnail()
                 for fn in reversed(undo):
                     fn()
         finally:
-            writer.stdin.close()
-            code = writer.wait()
+            code = writer.close()
             for runtime in self.runtimes.values():
                 runtime.close()
             if self.bg_video:
@@ -282,7 +282,7 @@ class VideoScene(ManimScene):
         self.global_mobs.append(video)
         return video
 
-    def _open_writer(self) -> subprocess.Popen:
+    def _open_writer(self) -> FrameSink:
         fw, fh = self.frame_size
         cmd = [
             self.ffmpeg, "-v", "error", "-y",
@@ -292,7 +292,7 @@ class VideoScene(ManimScene):
             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", str(self.out_path),
         ]
-        return subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        return FrameSink(cmd, self.camera)
 
     def _save_thumbnail(self) -> None:
         # Khung hình title card (đã hiện đủ tiêu đề) làm ảnh đại diện; lỗi ở đây không làm hỏng video
