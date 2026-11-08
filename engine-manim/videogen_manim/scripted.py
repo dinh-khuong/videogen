@@ -38,14 +38,11 @@ BANNED_NAMES = {"open", "exec", "eval", "compile", "input", "breakpoint", "globa
 BANNED_ATTRS = {"system", "popen", "fromfile", "tofile", "load", "save", "savez", "savez_compressed", "savetxt",
                 "loadtxt", "genfromtxt", "memmap", "ctypeslib", "file_writer", "window", "write_text",
                 "read_text", "write_bytes", "read_bytes", "unlink"}
-# Video câm (Style.no_text): không có chữ nào trên hình, kể cả chữ, công thức và con số trong cảnh code
-TEXT_NAMES = {"Text", "MarkupText", "Code", "Tex", "MathTex", "TexText", "OldTex", "OldTexText", "SingleStringTex",
-              "StringMobject", "BulletedList", "TexTextFromPresetString", "Title", "BraceLabel", "BraceText",
-              "DecimalNumber", "Integer", "Matrix", "DecimalMatrix", "IntegerMatrix", "TexMatrix", "Textbox"}
-TEXT_ATTRS = {"add_axis_labels", "add_braces_and_labels", "add_coordinate_labels", "add_label", "add_numbers",
-              "get_axis_label", "get_axis_labels", "get_bottom_braces_and_labels", "get_graph_label", "get_number_mobject",
-              "get_side_braces_and_labels", "get_subdivision_braces_and_labels", "get_top_braces_and_labels",
-              "get_x_axis_label", "get_y_axis_label", "include_numbers"}
+# Video câm (Style.no_text): không có chữ giải thích nào trên hình; công thức (Tex, hoặc Text toàn ký hiệu khi không có LaTeX),
+# con số và số trên trục vẫn được. Các lớp chữ bị cấm ở đây; chữ lọt vào Tex/Text (\text, từ như "area") bị
+# code_scene.guard_text() chặn lúc chạy
+TEXT_NAMES = {"MarkupText", "Code", "TexText", "OldTexText", "StringMobject", "BulletedList",
+              "TexTextFromPresetString", "Title", "BraceText", "Textbox"}
 # Biến môi trường tiến trình con cần (OpenGL, font, LaTeX); không truyền API key của engine
 PASS_ENV = ("PATH", "HOME", "USER", "LANG", "LC_ALL", "LC_CTYPE", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR",
             "XDG_CACHE_HOME", "XDG_DATA_DIRS", "FONTCONFIG_PATH", "FONTCONFIG_FILE", "PYTHONUSERBASE", "TEXMFHOME",
@@ -80,7 +77,7 @@ def safe_area(size: tuple[int, int], subtitles: bool) -> tuple[float, float]:
 
 
 def validate(code: str, no_text: bool = False) -> list[str]:
-    """Lỗi cú pháp / phần không được dùng trong code của AI (rỗng = được chạy). no_text: video câm, cấm cả chữ/số."""
+    """Lỗi cú pháp / phần không được dùng trong code của AI (rỗng = được chạy). no_text: video câm, cấm các lớp chữ."""
     if len(code) > MAX_CODE_CHARS:
         return [f"code dài {len(code)} ký tự, tối đa {MAX_CODE_CHARS}: viết gọn lại"]
     try:
@@ -110,11 +107,11 @@ def validate(code: str, no_text: bool = False) -> list[str]:
         elif isinstance(node, (ast.Global, ast.Nonlocal)):
             errors.append(f"dòng {line}: không dùng global/nonlocal")
         if no_text:
-            # include_numbers có thể là tham số (NumberLine(include_numbers=True)) hoặc khóa của axis_config
             name = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
                     else node.arg if isinstance(node, ast.keyword) else node.value if isinstance(node, ast.Constant) else None)
-            if name in TEXT_NAMES or name in TEXT_ATTRS:
-                errors.append(f"dòng {line}: video câm không có chữ/số trên hình, không dùng '{name}'")
+            if name in TEXT_NAMES:
+                errors.append(f"dòng {line}: video câm không có chữ trên hình, không dùng '{name}' (chỉ công thức và con số: "
+                              f"Tex, hoặc Text chỉ chứa ký hiệu toán)")
     return list(dict.fromkeys(errors))[:8]
 
 
@@ -137,7 +134,7 @@ def run_code(code: str, size: tuple[int, int], duration: float, lines: list[tupl
             "code": code, "size": list(size), "fps": fps, "duration": duration,
             "lines": [{"start": s, "end": e, "text": t} for s, e, t in lines],
             "out": str(out) if out else None, "result": str(result_path), "ffmpeg": ffmpeg, "background": BACKGROUND,
-            "safe_bottom": safe[0], "safe_top": safe[1],
+            "safe_bottom": safe[0], "safe_top": safe[1], "no_text": no_text,
         }, ensure_ascii=False), encoding="utf-8")
         # Cảnh vẽ từng điểm ảnh (PixelImage) tốn thời gian theo số điểm ảnh: khung lớn hơn 720p được cộng thêm thời gian
         heavy = max(1.0, size[0] * size[1] / (1280 * 720))

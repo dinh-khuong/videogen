@@ -368,8 +368,12 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
     if (!topics.length || tooMany) return;
     setBusy(true);
     setError(null);
+    // Video câm luôn dùng Đạo diễn AI + ManimGL (engine cũng ép như vậy): công thức, đồ thị, hình do AI lập trình
+    const mute = s.videoType === "mute";
+    const director = mute || s.director;
+    const renderer = mute ? "manim" : s.renderer;
     const common: Omit<Partial<JobInput>, "topic"> = {
-      director: s.director,
+      director,
       numSteps: s.numSteps ? Number(s.numSteps) : null,
       language: s.voice.language,
       voice: s.voice.voice,
@@ -387,17 +391,17 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
       style: s.style,
       aspect: layout.aspect,
       layout: layout.layout,
-      renderer: s.renderer,
+      renderer,
       // Full HD chỉ dành cho ManimGL (renderer cổ điển dựng bằng moviepy + Pillow, quá chậm ở 1080p)
-      resolution: s.renderer === "manim" ? s.resolution : "standard",
+      resolution: renderer === "manim" ? s.resolution : "standard",
       bgVideoId: layout.layout === "split" ? s.bgVideoId : null,
       imageStyle: s.imageStyle,
       webImages: s.webImages,
       webMedia: s.webMedia,
       clipsPerStep: s.clipsPerStep,
       visualInterval: s.visualInterval ? Number(s.visualInterval) : null,
-      memeImages: s.director && s.memeImages !== "" ? Number(s.memeImages) : null,
-      memeVideos: s.director && s.memeVideos !== "" ? Number(s.memeVideos) : null,
+      memeImages: director && s.memeImages !== "" ? Number(s.memeImages) : null,
+      memeVideos: director && s.memeVideos !== "" ? Number(s.memeVideos) : null,
       searchEngine: s.searchEngine,
       libraryMode: s.libraryMode,
       libraryTags: s.libraryMode === "auto" ? s.libraryTags : [],
@@ -406,7 +410,7 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
       contactId: s.contactId || null,
       musicId: s.music.musicId || null,
       musicVolume: s.music.volume,
-      soundEffects: s.director && s.soundEffects,
+      soundEffects: director && s.soundEffects,
     };
     let created: JobItem[] = [];
     try {
@@ -549,11 +553,23 @@ function Form({ initial, fromJob }: { initial: FormState; fromJob: boolean }) {
           <p className="mb-1.5 text-sm font-medium text-zinc-700">Loại video</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7">
             {(Object.keys(VIDEO_TYPES) as VideoType[]).map((k) => (
-              <Choice key={k} active={s.videoType === k} onClick={() => set("videoType", k)} title={VIDEO_TYPES[k].label}>
+              <Choice
+                key={k}
+                active={s.videoType === k}
+                onClick={() => setS((prev) => ({ ...prev, videoType: k, ...(k === "mute" ? { director: true, renderer: "manim" as const } : {}) }))}
+                title={VIDEO_TYPES[k].label}
+              >
                 {VIDEO_TYPES[k].hint}
               </Choice>
             ))}
           </div>
+          {s.videoType === "mute" && (
+            <p className="mt-2 text-sm text-zinc-500">
+              Video câm chỉ làm về toán học và khoa học (hàm số, đồ thị, hình học, vật lý, hóa học...): không lời, không có chữ giải thích nào
+              trên hình, chỉ hình ảnh và công thức. AI vẽ công thức và đồ thị bằng code ManimGL nên tự dùng Đạo diễn AI + ManimGL; yêu cầu về
+              chủ đề khác sẽ bị từ chối.
+            </p>
+          )}
         </div>
 
         <div>

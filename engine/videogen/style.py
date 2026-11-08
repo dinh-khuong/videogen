@@ -58,7 +58,8 @@ class Style:
     sfx: bool = False               # tiếng "vút" khi chuyển cảnh, tiếng "tách" khi hiện nhãn
     logo: Path | None = None        # ảnh logo ở góc trên phải
     cta: str = ""                   # lời kêu gọi hiện nổi bật ở cuối video
-    # Không có chữ nào trên hình (video câm): không phụ đề, tiêu đề, nhãn, chữ meme, lời kêu gọi, chữ trong cảnh code
+    # Không có chữ giải thích nào trên hình (video câm): không phụ đề, tiêu đề, nhãn, chữ meme, lời kêu gọi, chữ trong cảnh
+    # code; chỉ còn công thức, con số và hình
     no_text: bool = False
     # Tiếng khi chuyển cảnh (xem cast.TRANSITION_SOUNDS): default = như cũ (tiếng "vút" theo sfx ở kiểu chuyển trượt/quét)
     transition_sound: str = "default"

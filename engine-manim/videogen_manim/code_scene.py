@@ -18,6 +18,7 @@ import itertools
 import json
 import math
 import random
+import re
 import sys
 import textwrap
 import traceback
@@ -53,6 +54,74 @@ BLOCKED_BUILTINS = {"open", "exec", "eval", "compile", "input", "breakpoint", "g
 HIDDEN_NAMES = {"Path", "PygletWindow", "Timer", "get_ipython", "Cache", "ProgressDisplay", "ExitStack"}
 # Tên quen thuộc của Manim Community (AI hay viết nhầm) -> lớp tương ứng của ManimGL
 ALIASES = {"Create": "ShowCreation", "MathTex": "Tex", "Circumscribe": "FlashAround", "Unwrite": "Uncreate"}
+
+# Video câm (job["no_text"]): trên hình chỉ có ký hiệu toán (công thức, con số), không chữ giải thích. Lệnh chữ của LaTeX
+TEXT_COMMAND = re.compile(r"\\(?:text(?:rm|sf|tt|bf|it|normal|sc|up|md|sl)?|mbox|hbox|vbox|parbox|makebox|fbox|framebox|"
+                          r"intertext|shortintertext|verb)(?![a-zA-Z])")
+# Phần cú pháp LaTeX chứa chữ nhưng không hiện lên hình: tên môi trường, cột của array, tên màu, tên hàm quen thuộc
+FUNCTION_NAMES = ("sgn", "sinc", "erf", "erfc", "sech", "csch", "arsinh", "arcosh", "artanh", "arcsinh", "arccosh", "arctanh",
+                  "rank", "span", "grad", "curl", "div", "diag", "softmax", "ReLU", "Var", "Cov")
+LATEX_SYNTAX = [re.compile(p) for p in (
+    r"\\begin\{(?:array|tabular)\*?\}\{[^}]*\}",
+    r"\\(?:begin|end)\{[^}]*\}",
+    r"\\(?:text)?color\s*(?:\[[^\]]*\])?\{[^}]*\}",
+    r"\\operatorname\*?\{(?:" + "|".join(FUNCTION_NAMES) + r")\}",
+    r"\\[a-zA-Z]+\*?",  # tên lệnh: \sin, \alpha, \frac...
+)]
+WORD = re.compile(r"[^\W\d_]{3,}")  # 3 chữ cái liền trở lên là một từ (x, dx, f(x), \pi r^2 không phải)
+# Tên hàm viết thẳng trong Text khi không có LaTeX ("sin(x)", "lim", "log"): ký hiệu toán chứ không phải chữ giải thích
+FUNCTION_ABBREVIATIONS = re.compile(r"\b(?:sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|coth|arcsin|arccos|arctan|log|ln|lg|exp|lim|"
+                                    r"max|min|sup|inf|det|dim|ker|gcd|lcm|mod|arg|deg|sgn|erf|rank|div|grad|curl|Re|Im)\b")
+
+
+def formula_words(tex: str) -> list[str]:
+    """Chữ lẫn trong công thức LaTeX (rỗng = chỉ có ký hiệu toán): \\text{...} và các từ không có dấu \\ như "area"."""
+    if TEXT_COMMAND.search(tex):
+        return [m.group(0) for m in TEXT_COMMAND.finditer(tex)]
+    for pattern in LATEX_SYNTAX:
+        tex = pattern.sub(" ", tex)
+    return WORD.findall(tex)
+
+
+def guard_text() -> None:
+    """Video câm: Tex chỉ nhận công thức không chữ; Text chỉ nhận ký hiệu toán/con số (công thức unicode "x² + √2" khi máy không
+    có LaTeX, đơn vị của DecimalNumber), không từ nào. Gắn vào chính lớp nên cũng chặn Tex do manimlib tạo (nhãn trục, nhãn
+    đồ thị, ngoặc nhọn) và chuỗi AI dựng động."""
+    from manimlib.mobject.svg.tex_mobject import Tex
+    from manimlib.mobject.svg.text_mobject import Text
+
+    tex_init, text_init = Tex.__init__, Text.__init__
+
+    def tex(self, *tex_strings, **kwargs):
+        words = [w for s in tex_strings for w in formula_words(str(s))]
+        if words:
+            raise ValueError(f"video câm không có chữ trên hình, công thức chỉ có ký hiệu toán: bỏ {', '.join(map(repr, words))} "
+                             f"khỏi Tex({tex_strings[0]!r}) (hàm viết \\sin, \\log; chỉ số dùng v_1 thay v_{{max}}, không \\text)")
+        tex_init(self, *tex_strings, **kwargs)
+
+    def text(self, text="", *args, **kwargs):
+        words = WORD.findall(FUNCTION_ABBREVIATIONS.sub(" ", str(text)))
+        if words:
+            raise ValueError(f"video câm không có chữ trên hình: bỏ {', '.join(map(repr, words))} khỏi Text({str(text)!r}) "
+                             f"(chỉ con số, ký hiệu toán và tên hàm như sin, log)")
+        text_init(self, text, *args, **kwargs)
+
+    Tex.__init__, Text.__init__ = tex, text
+
+
+def clean_tex_svg() -> None:
+    """dvisvgm mới + Ghostscript in một dòng cảnh báo lên stdout trước SVG; manimlib đọc SVG từ stdout nên Tex báo ParseError.
+    Bỏ phần thừa trước <?xml / <svg."""
+    from manimlib.utils import tex_file_writing
+
+    original = tex_file_writing.full_tex_to_svg
+
+    def cleaned(*args, **kwargs):
+        svg = original(*args, **kwargs)
+        start = svg.find("<?xml") if "<?xml" in svg else svg.find("<svg")
+        return svg[start:] if start > 0 else svg
+
+    tex_file_writing.full_tex_to_svg = cleaned
 
 
 class Line(NamedTuple):
@@ -269,6 +338,9 @@ def main(path: str) -> None:
     job = json.loads(Path(path).read_text(encoding="utf-8"))
     result: dict = {"ok": False}
     try:
+        clean_tex_svg()
+        if job.get("no_text"):
+            guard_text()
         ns = namespace(job)
         scene = CodeScene(job, compile_body(job["code"], ns))
         scene.render()

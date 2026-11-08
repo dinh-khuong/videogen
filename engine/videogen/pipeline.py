@@ -53,7 +53,7 @@ class Options:
     voice_effect: str = "none"  # hiệu ứng giọng: cute | chipmunk | deep | robot | radio | echo (xem tts.VOICE_EFFECTS)
     # AI được quyền tinh chỉnh cao độ/tốc độ chung của video quanh mức người dùng chọn (Script.voice_tuning)
     ai_voice: bool = False
-    video_type: str = "howto"  # howto | listicle | tips | facts | promo | story | mute (video câm, xem MUTE_VOICE)
+    video_type: str = "howto"  # howto | listicle | tips | facts | promo | story | mute (video câm toán/khoa học, xem apply_mute)
     tone: str = ""  # giọng văn mong muốn (vd "hài hước, dí dỏm")
     # Phong cách viết: auto | narrator | essay | dialogue (hai nhân vật, giọng chính + giọng phụ) | comedy (xem writing.STYLES)
     writing_style: str = "auto"
@@ -508,13 +508,23 @@ def _prepare_extras(script: Script, library: dict[str, LibraryAsset]) -> tuple[l
     return overlays, stickers
 
 
-# Video câm: không lời, mỗi từ của lời bình đọc thành "..." bằng ZeroTTS (giọng duy nhất ngân được dấu câu thay vì im lặng)
+# Video câm (toán học / khoa học, chỉ hình và công thức): không lời, mỗi từ của lời bình đọc thành "..." bằng ZeroTTS (giọng duy nhất ngân được dấu câu thay vì im lặng)
 MUTE_VOICE = "zerotts:maichi"
 
 
 def mute_text(text: str) -> str:
     """Lời bình của video câm: mỗi từ thành "...", giữ nhịp dài ngắn của câu gốc."""
     return re.sub(r"\S+", "...", text)
+
+
+def apply_mute(opts: Options) -> None:
+    """Video câm (video_type "mute") là video toán học / khoa học chỉ có hình và công thức: không chữ giải thích nào trên hình
+    (không phụ đề, tiêu đề, nhãn, chữ meme). Công thức, đồ thị, hình do Đạo diễn AI lập trình bằng code ManimGL nên bắt buộc dùng
+    cả hai (Kịch bản nhanh và renderer cổ điển chỉ ghép ảnh/clip); giọng văn nghiêm túc, không hài/meme. Gọi nhiều lần cũng được."""
+    if opts.video_type != "mute":
+        return
+    opts.style.subtitle_style, opts.style.no_text = "none", True
+    opts.director, opts.renderer, opts.writing_style = True, "manim", "narrator"
 
 
 def _prepare_audio(
@@ -642,9 +652,8 @@ def run(
     """Chạy toàn bộ pipeline. Kịch bản lấy từ (theo thứ tự ưu tiên): script_data, script_path, hoặc LLM."""
     settings = load_settings()
     reporter = opts.reporter
-    if opts.video_type == "mute":
-        # Video câm không có chữ nào trên hình (đặt trước Đạo diễn AI: nó chừa chỗ cho phụ đề, kiểm tra code ManimGL)
-        opts.style.subtitle_style, opts.style.no_text = "none", True
+    # Video câm: đặt trước Đạo diễn AI (nó chừa chỗ cho phụ đề, kiểm tra code ManimGL)
+    apply_mute(opts)
     voice = opts.voice or settings.tts_voice
     voice2 = opts.voice2 if opts.voice2 and opts.voice2 != voice else None
     rate = opts.rate or settings.tts_rate

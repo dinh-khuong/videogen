@@ -30,7 +30,7 @@ from .delivery import MOODS, TUNE_PITCH_LIMIT, TUNE_RATE_LIMIT, apply_tuning, mo
 from .image_search import ProviderPool, UrlRegistry, fetch_image
 from .llm import (
     CAMERA_MOVES, OVERLAY_POSITIONS, SCENE_MOTIONS, SFX_NAMES, LibraryAsset, Script, _oneline, _tokens,
-    ensure_hashtags, normalize_hashtags, parse_script, same_text, short_title, split_hashtags,
+    ensure_hashtags, extract_json, normalize_hashtags, parse_script, same_text, short_title, split_hashtags,
 )
 from .memes import EMOTION_WORDS, catchphrase_doc, emotion_keywords, phrase_keywords, used_phrases
 from .video_search import VideoProviderPool, fetch_videos
@@ -167,7 +167,7 @@ về hình/meme ở trên:
   cắt); hết code thì hình đứng yên tới hết cảnh, nên rải hoạt ảnh theo từng câu.
 - {tex_rule}
 - {pixel_rule}
-- Chữ trong hình ngắn (nhãn, công thức, con số), không chép lời thoại — đã có phụ đề. Text(..., font_size=36-56).
+- {text_rule}
 - Code gọn (≤ 60 dòng). Hệ thống CHẠY THỬ code ngay khi add_scene/update_scene: nếu lỗi, code KHÔNG được lưu và bạn nhận
   thông báo lỗi kèm số dòng — sửa và gửi lại bằng update_scene (manim_code).
 Ví dụ:
@@ -177,7 +177,7 @@ self.play(ShowCreation(axes))
 self.sync(1)
 self.play(ShowCreation(graph), run_time=1.5)
 dot = Dot(axes.c2p(2, 4), color=RED)
-label = Text("(2, 4)", font_size=36).next_to(dot, RIGHT)
+label = {example_label}.next_to(dot, RIGHT)
 self.sync(2)
 self.play(FadeIn(dot), Write(label))
 
@@ -185,6 +185,42 @@ self.play(FadeIn(dot), Write(label))
 TEX_RULE = "Công thức: Tex(r\"\\frac{a}{b} = c^2\") (LaTeX, chế độ toán), TexText cho chữ có công thức xen giữa."
 NO_TEX_RULE = ("Máy dựng chưa có LaTeX: KHÔNG dùng Tex/TexText. Viết công thức bằng Text với ký hiệu unicode "
                "(x², xⁿ, √, π, ∫, Σ, Δ, ≤, ≥, ≠, →, ∞, ½, ·, ×, ÷), phân số thì xếp tử/mẫu bằng VGroup + Line.")
+TEXT_RULE = "Chữ trong hình ngắn (nhãn, công thức, con số), không chép lời thoại — đã có phụ đề. Text(..., font_size=36-56)."
+EXAMPLE_LABEL = 'Text("(2, 4)", font_size=36)'
+# Video câm (style.no_text): chỉ có hình và công thức, tuyệt đối không chữ giải thích
+MUTE_TEXT_RULE = ("KHÔNG CÓ CHỮ trên hình (video câm): chỉ công thức, con số và hình. Hệ thống từ chối code dùng Text có từ, "
+                  "TexText, MarkupText, Code, Title, BulletedList, BraceText, và công thức có chữ — xem luật VIDEO CÂM bên dưới.")
+MUTE_EXAMPLE_LABEL = 'Tex("(2, 4)", font_size=36)'
+MUTE_TEX_RULE = ("Công thức: Tex(r\"\\frac{a}{b} = c^2\") (LaTeX, chế độ toán). Chỉ ký hiệu toán: hàm viết \\sin, \\log, \\lim "
+                 "(có dấu \\), chỉ số v_1 (không v_{max}), không \\text{...}, không từ nào lẫn trong công thức. Không dùng TexText.")
+MUTE_NO_TEX_RULE = ("Máy dựng chưa có LaTeX: KHÔNG dùng Tex/TexText. Viết công thức bằng Text chỉ gồm ký hiệu unicode "
+                    "(x², xⁿ, √, π, ∫, Σ, Δ, ≤, ≥, ≠, →, ∞, ½, ·, ×, ÷) và tên hàm sin, cos, log, lim — không từ nào khác; phân số "
+                    "thì xếp tử/mẫu bằng VGroup + Line.")
+SCIENCE_CHECK = """Bạn kiểm tra yêu cầu làm VIDEO CÂM. Video câm không có lời bình và không có chữ trên hình, chỉ giải thích bằng hình ảnh
+và công thức, nên CHỈ làm được về toán học (hàm số, đồ thị, đạo hàm, tích phân, hình học, lượng giác, xác suất, đại số, số phức...)
+hoặc khoa học (vật lý, hóa học, sinh học, thiên văn, địa chất, thuật toán...). Chủ đề khác (nấu ăn, du lịch, quảng cáo, kể chuyện
+đời thường, tin tức, mẹo vặt...) là không được.
+Chỉ trả về JSON: {"science": true hoặc false, "reason": "1 câu tiếng Việt nói yêu cầu này nói về chủ đề gì"}."""
+MUTE_RULE = r"""VIDEO CÂM VỀ TOÁN HỌC / KHOA HỌC — luật này đè lên mọi luật về lời thoại, chữ, meme, hài ở trên:
+- Chủ đề chỉ là toán học (hàm số, đồ thị, đạo hàm, tích phân, hình học, lượng giác, xác suất, đại số, số phức, chuỗi...) hoặc khoa học
+  (vật lý, hóa học, sinh học, thiên văn, địa chất, thuật toán...). Người xem KHÔNG nghe lời bình (mỗi từ chỉ ngân "...") và KHÔNG đọc
+  được chữ nào: chỉ có HÌNH và CÔNG THỨC tự giải thích. Giọng văn nghiêm túc, không hài, không meme, không tiếng meme.
+- TUYỆT ĐỐI không có chữ giải thích trên hình: không tiêu đề, nhãn, chú thích, tên hàm hay tên đại lượng bằng chữ, đơn vị bằng chữ,
+  câu giải thích, phụ đề, chữ meme. Không dùng title_card, heading, meme_top/meme_bottom, pop_text, sticker meme. Ảnh/clip thật cũng
+  phải không có chữ trong hình.
+- Được phép: công thức (Tex), con số và số trên trục (DecimalNumber, Integer, include_numbers), ký hiệu (x, f(x), \pi, \Delta, \vec{v}...),
+  đồ thị, hình học, vector, mũi tên, sơ đồ, hạt/sóng/phân tử vẽ bằng hình, màu sắc, chuyển động, ảnh/clip thật không chữ.
+- Giải thích bằng hình và công thức, không bằng chữ: (1) dựng từng bước theo lời thoại (ShowCreation đồ thị, Write công thức, rồi
+  TransformMatchingTex biến đổi sang dạng tiếp theo); (2) MÀU nhất quán nối công thức với hình (số hạng đỏ trong công thức ↔ đoạn đỏ
+  trên hình; t2c={"x": BLUE}); (3) Indicate / FlashAround / SurroundingRectangle trỏ vào phần đang nói; (4) ValueTracker +
+  always_redraw cho tham số thay đổi (hệ số, góc, thời gian) để người xem tự thấy quy luật; (5) ví dụ số cụ thể (thay x = 1, 2, 3 vào
+  công thức, điểm chạy trên đồ thị); (6) so sánh cạnh nhau (trước/sau, hai hàm, hai trường hợp) bằng màu và vị trí.
+- Mỗi cảnh một ý, hình xuất hiện đúng lúc câu thoại tương ứng bắt đầu (self.sync). Lời thoại chỉ để chia nhịp và quyết định độ dài
+  cảnh: viết ngắn, mỗi câu mô tả đúng hình/công thức của nó (người xem không đọc).
+- Gần như MỌI cảnh phải có manim_code; ảnh/clip thật chỉ để minh họa hiện tượng khoa học bằng cảnh quay (kính hiển vi, thiên hà,
+  thí nghiệm...), không chữ trong hình.
+- Yêu cầu không phải toán/khoa học thì không làm được video câm.
+"""
 PIXEL_RULE = """ẢNH TÍNH TỪNG ĐIỂM ẢNH (fractal Mandelbrot/Julia, mô phỏng, bản đồ nhiệt, nhiễu, trường vector, khuếch tán...): TUYỆT ĐỐI
   KHÔNG dựng bằng lưới Square/Dot/Rectangle (hạt vuông to, vỡ ảnh, rất chậm). Tính mảng numpy (RES[1], RES[0], 3) — đúng độ phân
   giải video (RES = (rộng, cao) pixel) — rồi hiện bằng PixelImage(arr) (phủ kín khung). Mảng uint8 0..255 hoặc số thực 0..1. Đổi
@@ -1141,10 +1177,10 @@ class Director:
             parts.append(f"Âm thanh trong thư viện: {len(self.sounds)} tiếng ngắn (search_sounds, gắn vào câu bằng \"sound\"). "
                          "Chỉ dùng các tiếng này, không có sfx tổng hợp.")
         if opts.style.no_text:
-            parts.append("VIDEO CÂM: không có chữ nào trên hình. Lời thoại không được đọc (mỗi từ chỉ thành tiếng ngân \"...\") và "
-                         "không có phụ đề: hình phải tự kể câu chuyện. Không dùng title_card, heading, meme top/bottom, pop_text"
-                         + (", manim_code không dùng Text/Tex/số (hệ thống từ chối)" if self.manim else "")
-                         + "; chọn ảnh/clip không có chữ.")
+            parts.append("VIDEO CÂM VỀ TOÁN HỌC / KHOA HỌC: không có chữ giải thích nào trên hình, chỉ hình và công thức. Lời thoại "
+                         "không được đọc (mỗi từ chỉ thành tiếng ngân \"...\") và không có phụ đề. Không dùng title_card, heading, "
+                         "meme top/bottom, pop_text; manim_code vẽ công thức/đồ thị/hình, không chữ (hệ thống từ chối); "
+                         "ảnh/clip thật phải không có chữ.")
         if self.manim:
             parts.append("Video dựng bằng ManimGL: lập trình hình cho cảnh bằng manim_code (luật HÌNH VẼ BẰNG CODE). "
                          + ("Có LaTeX (Tex)." if self.tex else "Không có LaTeX: công thức viết bằng Text + unicode."))
@@ -1242,7 +1278,32 @@ class Director:
             if self.sounds:
                 props.pop("sfx", None)
                 props["sound"] = SOUND_PROP
+            if self.opts.style.no_text:  # video câm: không có tham số nào để đặt chữ lên hình
+                for key in ("heading", "meme_top", "meme_bottom", "title_card"):
+                    params.pop(key, None)
+                for key in ("pop_text", "sticker", "sfx"):
+                    props.pop(key, None)
         return [*tools, SEARCH_SOUNDS_TOOL] if self.sounds else tools
+
+    def _require_science(self, client: OpenAI, model: str) -> None:
+        """Video câm chỉ làm về toán học / khoa học: hỏi AI một lần, chủ đề khác thì dừng sớm kèm lý do. Lỗi gọi AI hay trả lời
+        không đọc được thì cứ làm tiếp (không chặn người dùng vì lỗi mạng)."""
+        try:
+            response = client.chat.completions.create(
+                model=model, temperature=0,
+                messages=[{"role": "system", "content": SCIENCE_CHECK}, {"role": "user", "content": self.topic}],
+            )
+            verdict = extract_json(response.choices[0].message.content or "")
+        except Exception as e:  # noqa: BLE001
+            self.event("warn", f"Không kiểm tra được chủ đề video câm ({type(e).__name__}), cứ làm tiếp")
+            return
+        if verdict.get("science") is False:
+            reason = " ".join(str(verdict.get("reason") or "").split())[:200]
+            raise ConfigError(
+                "Video câm chỉ làm về toán học và khoa học (hàm số, đồ thị, công thức, hiện tượng vật lý/hóa/sinh...): không có lời "
+                "bình và không có chữ nên chỉ giải thích được bằng hình ảnh và công thức."
+                + (f" Yêu cầu này: {reason}." if reason else "") + " Hãy đổi chủ đề hoặc chọn loại video khác."
+            )
 
     def run(self) -> Script:
         client = OpenAI(
@@ -1262,12 +1323,19 @@ class Director:
                   .replace("{max_points}", str(self.max_points())))
         if self.cast_rule:
             system += "\n\nGIỌNG ĐỌC (người dùng đặt, ưu tiên hơn luật về giọng phụ ở trên): " + self.cast_rule
+        mute = self.opts.style.no_text
         if self.manim:
             fw, fh = self.manim.frame_units(self.frame)
+            tex_rule = (MUTE_TEX_RULE if mute else TEX_RULE) if self.tex else (MUTE_NO_TEX_RULE if mute else NO_TEX_RULE)
             system += "\n\n" + (MANIM_RULE.replace("{w}", f"{fw / 2:.2f}").replace("{h}", f"{fh / 2:.2f}")
                                 .replace("{safe_bottom}", f"{self.safe[0]:g}").replace("{safe_top}", f"{self.safe[1]:g}")
-                                .replace("{tex_rule}", TEX_RULE if self.tex else NO_TEX_RULE)
+                                .replace("{text_rule}", MUTE_TEXT_RULE if mute else TEXT_RULE)
+                                .replace("{example_label}", MUTE_EXAMPLE_LABEL if mute and self.tex else EXAMPLE_LABEL)
+                                .replace("{tex_rule}", tex_rule)
                                 .replace("{pixel_rule}", PIXEL_RULE if self.numba else NO_NUMBA_RULE)).strip()
+        if mute:
+            self._require_science(client, model)
+            system += "\n\n" + MUTE_RULE.strip()
         tools = self._tools()
         messages: list[dict] = [
             {"role": "system", "content": system.replace("{language}", self.opts.language)},

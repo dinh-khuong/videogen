@@ -17,7 +17,7 @@ Spec (mọi trường trừ work_dir đều tùy chọn; cần topic hoặc scri
   "voice_effect": "none",                   # none | cute | chipmunk | deep | robot | radio | echo
   "ai_voice": false,                        # cho AI tinh chỉnh cao độ/tốc độ giọng cho hợp video (quanh rate/pitch)
                                             # voice có thể là "gtts:vi" (chị Google) hoặc "fpt:banmaiace" (FPT.AI), "zerotts:maichi" (ZeroTTS)
-  "video_type": "howto",                    # howto | listicle | tips | facts | promo | story | mute (video câm)
+  "video_type": "howto",                    # howto | listicle | tips | facts | promo | story | mute (video câm toán/khoa học: chỉ hình + công thức)
   "tone": "hài hước",                       # giọng văn (tùy ý)
   "writing_style": "auto",                  # auto | narrator | essay | dialogue (hai nhân vật) | comedy
   "length": "medium",                       # short | medium | long
@@ -65,7 +65,7 @@ from .config import ConfigError
 from .events import DIRECTOR_STAGES, JsonReporter
 from .image_search import SEARCH_ENGINES
 from .llm import LibraryAsset
-from .pipeline import IMAGE_STYLES, LIBRARY_MODES, RENDERERS, WEB_MEDIA, Options, run
+from .pipeline import IMAGE_STYLES, LIBRARY_MODES, RENDERERS, WEB_MEDIA, Options, apply_mute, run
 from .style import VIDEO_TYPES, Style
 from .tts import PITCH_RE, RATE_RE, VOICE_EFFECTS
 from .video_builder import ASPECTS, RESOLUTIONS
@@ -255,6 +255,7 @@ def run_job(spec_path: Path) -> int:
         if not spec.get("topic") and not spec.get("script"):
             raise ValueError("Spec cần topic hoặc script")
         opts = _options(spec, reporter)
+        apply_mute(opts)  # video câm luôn dùng Đạo diễn AI + ManimGL: phải biết trước để báo đúng các giai đoạn
         if opts.director:
             reporter.stages = DIRECTOR_STAGES
         work_dir = opts.work_dir

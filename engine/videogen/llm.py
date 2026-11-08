@@ -87,10 +87,12 @@ VIDEO_TYPES = {
         rule="- Câu chuyện có mở đầu, cao trào và kết thúc; lời bình giàu hình ảnh, cảm xúc.",
     ),
     "mute": dict(
-        role="video câm (không lời: chỉ có hình, giọng chỉ ngân \"...\")", parts="các cảnh theo diễn biến",
+        role="video câm về toán học / khoa học (không lời, không chữ: chỉ có hình và công thức, giọng chỉ ngân \"...\")",
+        parts="các cảnh theo diễn biến",
         intro="1 câu tả cảnh mở đầu.", heading="Tên cảnh ngắn (2-5 từ)",
-        rule="- Người xem không nghe lời bình: mỗi từ được đọc thành tiếng ngân \"...\" và không có phụ đề, lời bình chỉ dùng để"
-             " chọn hình và quyết định độ dài cảnh. Viết ngắn, mỗi câu tả một hình ảnh cụ thể; cảnh tự kể được câu chuyện.",
+        rule="- Chỉ nói về toán học (hàm số, đồ thị, hình học, giải tích...) hoặc khoa học. Người xem không nghe lời bình và không đọc"
+             " được chữ nào: mỗi từ được đọc thành tiếng ngân \"...\", không phụ đề, lời bình chỉ dùng để chọn hình/công thức và"
+             " quyết định độ dài cảnh. Viết ngắn, mỗi câu tả đúng một hình hay một công thức; hình và công thức tự giải thích.",
     ),
 }
 

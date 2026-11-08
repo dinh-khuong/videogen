@@ -270,8 +270,9 @@ export const VIDEO_TYPES = {
   facts: { label: "Sự thật thú vị", hint: "Kiến thức gây tò mò" },
   promo: { label: "Quảng cáo", hint: "Giới thiệu sản phẩm, dịch vụ, ưu đãi" },
   story: { label: "Kể chuyện", hint: "Câu chuyện có mở đầu, cao trào, kết" },
-  // Engine thay lời bình bằng "..." đọc bằng ZeroTTS (giọng khác thì dùng zerotts:maichi), không vẽ chữ nào lên hình
-  mute: { label: "Video câm", hint: "Không lời, không chữ trên hình: giọng ZeroTTS chỉ ngân \"...\"" },
+  // Chỉ toán học / khoa học. Engine thay lời bình bằng "..." đọc bằng ZeroTTS (giọng khác thì dùng zerotts:maichi), không vẽ chữ
+  // giải thích nào lên hình (chỉ công thức, con số, hình) và luôn dùng Đạo diễn AI + ManimGL
+  mute: { label: "Video câm", hint: "Toán / khoa học, không lời, không chữ: chỉ hình ảnh và công thức giải thích" },
 } as const;
 export type VideoType = keyof typeof VIDEO_TYPES;
 
