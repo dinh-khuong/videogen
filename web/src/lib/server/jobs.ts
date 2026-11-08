@@ -124,7 +124,8 @@ const VISUAL_KINDS = "image,video";
 const DEFAULT_MUSIC_VOLUME = 0.12;
 /** Chủ đề là prompt cho AI nên cho phép rất dài; giới hạn này chỉ để tránh vô tình dán cả tài liệu khổng lồ. */
 export const MAX_TOPIC_CHARS = 30_000;
-export const MAX_FEEDBACK_CHARS = 2000;
+/** Khớp MAX_FEEDBACK_CHARS của engine (engine/videogen/job.py) và FEEDBACK_MAX_CHARS ở client (components/jobs.tsx). */
+export const MAX_FEEDBACK_CHARS = 10_000;
 /** Đạo diễn AI tự tìm trong thư viện bằng công cụ (không đưa cả thư viện vào prompt) nên nhận được nhiều asset hơn. */
 const DIRECTOR_LIBRARY_LIMIT = 3000;
 

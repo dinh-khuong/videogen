@@ -224,14 +224,58 @@ function AgentTimeline({ events, live }: { events: AgentEvent[]; live: boolean }
 
 const FEEDBACK_CHIPS = ["Hài hước hơn", "Thêm meme", "Hook 3 giây đầu mạnh hơn", "Ngắn gọn lại", "Giọng sôi nổi hơn", "Bớt hiệu ứng", "Dùng nhiều clip hơn"];
 
+/** Khớp MAX_FEEDBACK_CHARS ở server (jobs.ts, không import được vào client) và ở engine (job.py). */
+const FEEDBACK_MAX_CHARS = 10_000;
+/** Chặn sớm file lớn để khỏi đọc cả file vào bộ nhớ chỉ để báo quá dài. */
+const FEEDBACK_FILE_MAX_BYTES = 200_000;
+
+/**
+ * Nội dung của file văn bản bất kỳ (.txt, .py, .ts, .md, .json...), null nếu là file nhị phân hoặc không phải UTF-8.
+ * Xét theo nội dung chứ không theo MIME/đuôi: trình duyệt gán nhiều file mã nguồn một kiểu sai hoặc rỗng (".ts" thành "video/mp2t").
+ */
+async function readTextFile(file: File): Promise<string | null> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.includes(0)) return null;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
 /** Góp ý cho Đạo diễn AI: tạo job mới sửa lại video này (giữ cài đặt, AI bắt đầu từ storyboard cũ). */
 function FeedbackBox({ job }: { job: JobDetail }) {
   const router = useRouter();
   const [text, setText] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   // Next giữ trang cũ ẩn (cacheComponents) nên phải tự tắt busy; transition giữ spinner tới khi chuyển trang xong
   const [navigating, startNavigation] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  /** Đọc file văn bản và nối vào góp ý đang viết (như các chip); quá giới hạn thì báo lỗi chứ không cắt ngầm. */
+  const addFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setError(null);
+    const big = files.find((f) => f.size > FEEDBACK_FILE_MAX_BYTES);
+    if (big) return setError(`“${big.name}” quá lớn cho một góp ý (tối đa ${FEEDBACK_MAX_CHARS.toLocaleString("vi-VN")} ký tự).`);
+    try {
+      const texts = await Promise.all(files.map(readTextFile));
+      const bad = texts.findIndex((t) => t === null);
+      if (bad >= 0) return setError(`“${files[bad].name}” không phải file văn bản (hoặc không phải mã hóa UTF-8).`);
+      const read = (texts as string[]).map((t) => t.replace(/\r\n?/g, "\n").trim()).filter(Boolean);
+      if (!read.length) return setError("File không có nội dung.");
+      const merged = [text.trim(), ...read].filter(Boolean).join("\n");
+      if (merged.length > FEEDBACK_MAX_CHARS) {
+        return setError(
+          `Góp ý dài ${merged.length.toLocaleString("vi-VN")} ký tự, tối đa ${FEEDBACK_MAX_CHARS.toLocaleString("vi-VN")}. Rút gọn file rồi chọn lại.`,
+        );
+      }
+      setText(merged);
+    } catch {
+      setError("Không đọc được file.");
+    }
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -271,15 +315,40 @@ function FeedbackBox({ job }: { job: JobDetail }) {
           ))}
         </div>
         <textarea
-          className={`${inputClass} min-h-20 resize-y`}
+          className={cx(`${inputClass} min-h-20 resize-y`, dragging && "bg-brand-50! ring-2! ring-brand-500!")}
           rows={3}
-          maxLength={2000}
+          maxLength={FEEDBACK_MAX_CHARS}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="VD: Cảnh 2 hơi dài, thêm một meme khi nói về giá, đoạn kết vui hơn..."
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            if (!e.dataTransfer.files.length) return;
+            e.preventDefault();
+            setDragging(false);
+            void addFiles([...e.dataTransfer.files]);
+          }}
+          placeholder="VD: Cảnh 2 hơi dài, thêm một meme khi nói về giá, đoạn kết vui hơn... (hoặc kéo thả file văn bản vào đây)"
+        />
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            void addFiles([...(e.target.files ?? [])]);
+            e.target.value = "";
+          }}
         />
         <ErrorBox message={error} />
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-3">
+          <Button size="sm" onClick={() => fileInput.current?.click()}>
+            Chọn file
+          </Button>
           <Button type="submit" variant="primary" busy={busy || navigating} disabled={!text.trim()}>
             Gửi góp ý và làm lại
           </Button>
@@ -388,7 +457,7 @@ export function JobDetailView({ id }: { id: string }) {
         {job.status === "failed" && job.error && <ErrorBox message={job.error} />}
         {!job.input.script && <TopicView topic={job.topic} />}
         {job.input.feedback && (
-          <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-900 ring-1 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-200 dark:ring-violet-500/30">
+          <p className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-violet-50 p-3 text-sm text-violet-900 ring-1 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-200 dark:ring-violet-500/30">
             <span className="font-medium">Góp ý:</span> {job.input.feedback}
             {job.input.baseJobId && (
               <Link href={`/jobs/${job.input.baseJobId}`} className="ml-2 underline">

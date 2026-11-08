@@ -78,6 +78,15 @@ def _count(value, limit: int = 20) -> int | None:
     return min(max(int(value), 0), limit)
 
 
+MAX_FEEDBACK_CHARS = 10_000  # khớp MAX_FEEDBACK_CHARS của web (web/src/lib/server/jobs.ts)
+
+
+def _feedback(value) -> str:
+    """Góp ý của người dùng: giữ xuống dòng và thụt lề (có thể là cả file mã nguồn), chỉ bỏ khoảng trắng thừa ở đầu/cuối."""
+    lines = str(value or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return "\n".join(line.rstrip() for line in lines).strip()[:MAX_FEEDBACK_CHARS]
+
+
 def _check_prosody(rate: str | None, pitch: str | None) -> None:
     if rate and not RATE_RE.match(rate):
         raise ValueError(f"Tốc độ đọc không hợp lệ: {rate}")
@@ -206,7 +215,7 @@ def _options(spec: dict, reporter: JsonReporter) -> Options:
         work_dir=Path(spec["work_dir"]),
         reporter=reporter,
         director=bool(spec.get("director")) and not spec.get("script"),
-        feedback=" ".join(str(spec.get("feedback") or "").split())[:2000],
+        feedback=_feedback(spec.get("feedback")),
         base_script=spec.get("base_script") if isinstance(spec.get("base_script"), dict) else None,
     )
 
