@@ -5,6 +5,7 @@ scene trước, đoạn chồng nhau dùng một kiểu chuyển cảnh (đẩy,
 video nền (bố cục chia đôi), logo, thanh tiến độ và mờ dần đầu/cuối. Âm thanh dựng riêng thành một track liền mạch.
 """
 import hashlib
+import inspect
 import os
 import random
 import subprocess
@@ -589,7 +590,10 @@ def build_video(
     final = VideoClip(lambda t: np.asarray(compose(t)), duration=total).set_audio(audio)
 
     temp_audio = (work_dir or out_path.parent) / f"{out_path.stem}.temp-audio.m4a"
-    final.write_videofile(
+    # moviepy 1.0.3 lấy tên tham số từ `__code__` của hàm đã bọc nên với decorator>=5 các lớp bọc làm rơi mọi tham số sau
+    # filename (fps=None -> TypeError, audio_codec/temp_audiofile/logger về mặc định). Gọi thẳng hàm gốc: đã có fps và duration
+    inspect.unwrap(VideoClip.write_videofile)(
+        final,
         str(out_path),
         fps=fps,
         codec="libx264",
