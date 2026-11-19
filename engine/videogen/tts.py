@@ -30,6 +30,7 @@ from .config import ConfigError, load_settings
 
 MAX_CONCURRENCY = 8
 EDGE_RETRIES = 8
+EDGE_TIMEOUT = 20.0  # giây cho một lần gọi edge-tts (cộng thêm theo độ dài câu, xem _edge_timeout)
 TICKS_PER_SECOND = 10_000_000  # edge-tts tính offset theo đơn vị 100 ns
 
 RATE_RE = re.compile(r"^[+-]\d{1,3}%$")
@@ -79,11 +80,18 @@ def _communicate(text: str, voice: str, rate: str, pitch: str) -> edge_tts.Commu
         return edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)
 
 
+def _edge_timeout(text: str) -> float:
+    """Thời gian tối đa cho một lần gọi edge-tts. Bình thường một câu xong trong vài giây; đã gặp kết nối mở mà không trả dữ
+    liệu, treo cả job gần một giờ dù edge-tts có receive_timeout, nên giới hạn cả lượt rồi thử lại."""
+    return EDGE_TIMEOUT + len(text) / 10
+
+
 async def _edge_synthesize(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> bool:
     tmp_path = out_path.with_suffix(".part.mp3")
     for attempt in range(EDGE_RETRIES):
         words: list[dict] = []
-        try:
+
+        async def stream() -> None:
             with open(tmp_path, "wb") as audio:
                 async for chunk in _communicate(text, voice, rate, pitch).stream():
                     if chunk["type"] == "audio":
@@ -92,6 +100,14 @@ async def _edge_synthesize(text: str, voice: str, rate: str, pitch: str, out_pat
                         start = chunk["offset"] / TICKS_PER_SECOND
                         end = start + chunk["duration"] / TICKS_PER_SECOND
                         words.append({"start": round(start, 3), "end": round(end, 3), "text": chunk["text"]})
+
+        try:
+            try:
+                await asyncio.wait_for(stream(), _edge_timeout(text))
+            except TimeoutError:
+                print(f"      edge-tts không trả lời sau {_edge_timeout(text):.0f} giây cho '{out_path.stem}', thử lại.",
+                      flush=True)
+                raise
             if not tmp_path.stat().st_size:
                 raise RuntimeError("không nhận được audio")
             # Ghi thời điểm từng từ trước: file mp3 xuất hiện nghĩa là bộ cache đã đủ
